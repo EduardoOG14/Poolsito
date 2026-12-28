@@ -2,29 +2,30 @@
   "name": "Poolsito",
   "description": "Juego clásico de billar Bola 8 en 2D para Web y Android con motor de física propio, IA en 3 niveles y progreso local preparado para sincronización en la nube.",
   "status": "en_pruebas",
-  "progress": 60,
+  "progress": 75,
   "stack": [
     "TypeScript",
     "Vite",
     "PixiJS v8",
     "Web Audio API",
-    "Capacitor (Android)"
+    "Capacitor (Android)",
+    "GitHub Actions"
   ],
   "milestones": [
     { "title": "Plan del proyecto y análisis de repositorios open source", "done": true },
     { "title": "Motor de física 2D con sub-stepping y efecto (spin)", "done": true },
     { "title": "Reglas de Bola 8, IA (3 niveles) y modo práctica", "done": true },
-    { "title": "Renderizador PixiJS v8 arcade premium, texturas procedurales y VFX", "done": true },
-    { "title": "Progreso local (monedas, nivel, rachas y paños)", "done": true },
+    { "title": "Renderizador PixiJS v8 2.5D cenital, rieles y VFX", "done": true },
+    { "title": "Progreso local, tienda (Tacos/Mesas) y ajustes", "done": true },
+    { "title": "Empaquetado Android (Capacitor) y Release APK por GitHub Actions", "done": true },
     { "title": "Sincronización en la nube (Web ↔ Android)", "done": false },
-    { "title": "Empaquetado nativo Android con Capacitor", "done": false },
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Inicializado repositorio Git local con .gitignore y primer commit limpio de Poolsito listo para subir a GitHub.",
-    "Añadidos logo SVG Bola 14 con tacos cruzados en X y marca Poolsito en título, manifest y Capacitor.",
-    "Dividida la tienda en submenús TACOS y MESAS con contadores y scroll para escalar catálogos.",
-    "Unificado estilo 2.5D cenital en PixiJS v8 con rieles bajo la mesa, caída realista y cartel flotante de turno."
+    "Añadida plataforma Android con Capacitor (orientación horizontal fija sensorLandscape) y workflow de GitHub Actions para compilar y publicar el APK en Releases.",
+    "Repositorio publicado en GitHub: https://github.com/EduardoOG14/Poolsito.",
+    "Añadidos logo SVG Bola 14 con tacos cruzados en X, tienda con submenús TACOS/MESAS y cartel flotante de cambio de turno.",
+    "Unificado estilo 2.5D cenital en PixiJS v8 con rieles bajo la mesa, caída realista y bandas exactas 1:1 con la física."
   ],
   "agents_involved": [
     "Antigravity"
