@@ -1,18 +1,19 @@
 import './styles.css';
-import { BALL_COLORS, CUE_SKINS, FELT_THEMES } from './core/constants.ts';
+import { BALL_COLORS, CUE_SKINS, FELT_THEMES, LEAGUES } from './core/constants.ts';
 import type {
   AIDifficulty,
   AimGuideMode,
   CueSkinId,
   FeltThemeId,
   GameMode,
+  League,
 } from './core/types.ts';
 import { PoolGameEngine, type GameSnapshot } from './game/engine.ts';
 import { getCuePreviewDataUrl } from './render/cueTextures.ts';
 import { ProgressStore } from './services/progress.ts';
 import { AppUpdater, type UpdaterState } from './services/updater.ts';
 
-type MenuView = 'home' | 'play' | 'shop' | 'settings';
+type MenuView = 'home' | 'play' | 'leagues' | 'shop' | 'settings';
 type ShopTab = 'cues' | 'tables';
 
 const app = document.getElementById('app');
@@ -212,47 +213,42 @@ app.innerHTML = `
           <div>
             <div class="section-title">Modo de juego</div>
             <div class="mode-grid" id="mode-grid">
-              <button class="choice-btn selected" data-mode="vs-ai">
-                <strong>vs IA</strong>
-                <span>1 jugador</span>
+              <button class="choice-btn" id="btn-mode-single" data-mode="vs-ai">
+                <strong>UN JUGADOR</strong>
+                <span>10 Ligas</span>
               </button>
               <button class="choice-btn" data-mode="local">
-                <strong>Local 2J</strong>
+                <strong>LOCAL 2J</strong>
                 <span>Mismo equipo</span>
               </button>
               <button class="choice-btn" data-mode="practice">
-                <strong>Práctica</strong>
+                <strong>PRÁCTICA</strong>
                 <span>Sin faltas</span>
-              </button>
-            </div>
-          </div>
-
-          <div id="difficulty-section">
-            <div class="section-title">Dificultad de la IA</div>
-            <div class="mode-grid" id="diff-grid">
-              <button class="choice-btn" data-diff="easy">
-                <strong>Fácil</strong>
-                <span>+40 monedas</span>
-              </button>
-              <button class="choice-btn selected" data-diff="medium">
-                <strong>Media</strong>
-                <span>+75 monedas</span>
-              </button>
-              <button class="choice-btn" data-diff="hard">
-                <strong>Difícil</strong>
-                <span>+120 monedas</span>
               </button>
             </div>
           </div>
 
           <div class="helper-note">
             <strong>PC:</strong> apunta, <strong>mantén clic y arrastra atrás</strong> para tirar (o <strong>Espacio</strong>). Clic derecho cancela.<br />
-            <strong>Android:</strong> apunta en la mesa y desliza la barra <strong>Fuerza</strong>.
+            <strong>Android:</strong> apunta en la mesa (o pivota desde el taco) y desliza la barra <strong>Fuerza</strong>.
           </div>
 
           <div class="btn-row">
             <button class="secondary-btn back-btn" data-back="home">← Volver</button>
-            <button class="primary-btn" id="btn-play" style="flex:1.8;">Iniciar Partida</button>
+            <button class="primary-btn" id="btn-play" style="flex:1.8;">Elegir Liga</button>
+          </div>
+        </div>
+
+        <!-- VIEW: LEAGUES (10 Progressive Leagues for Single Player) -->
+        <div class="menu-view hidden" id="view-leagues">
+          <div class="leagues-header-row">
+            <div class="section-title" style="margin:0;">Ligas de Pool (1–10)</div>
+            <span class="leagues-progress-pill" id="leagues-progress-pill">1/10 desbloqueadas</span>
+          </div>
+          <div class="leagues-scroll" id="leagues-list"></div>
+          <div class="btn-row">
+            <button class="secondary-btn" id="btn-leagues-back" style="flex:1;">← Volver</button>
+            <button class="primary-btn" id="btn-league-play" style="flex:1.8;">Jugar Liga</button>
           </div>
         </div>
 
@@ -405,7 +401,10 @@ const btnGoRematch = document.getElementById('btn-go-rematch') as HTMLButtonElem
 const navResumeBtn = document.getElementById('nav-resume') as HTMLButtonElement;
 const navPlayBtn = document.getElementById('nav-play') as HTMLButtonElement;
 const navPlayLabel = document.getElementById('nav-play-label') as HTMLElement;
-const difficultySection = document.getElementById('difficulty-section') as HTMLElement;
+const leaguesList = document.getElementById('leagues-list') as HTMLElement;
+const leaguesProgressPill = document.getElementById('leagues-progress-pill') as HTMLElement;
+const btnLeaguesBack = document.getElementById('btn-leagues-back') as HTMLButtonElement;
+const btnLeaguePlay = document.getElementById('btn-league-play') as HTMLButtonElement;
 const themeGrid = document.getElementById('theme-grid') as HTMLElement;
 const cueGrid = document.getElementById('cue-grid') as HTMLElement;
 const shopFeedback = document.getElementById('shop-feedback') as HTMLElement;
@@ -446,6 +445,7 @@ let updateToastDismissed = false;
 const viewEls: Record<MenuView, HTMLElement> = {
   home: document.getElementById('view-home') as HTMLElement,
   play: document.getElementById('view-play') as HTMLElement,
+  leagues: document.getElementById('view-leagues') as HTMLElement,
   shop: document.getElementById('view-shop') as HTMLElement,
   settings: document.getElementById('view-settings') as HTMLElement,
 };
@@ -460,6 +460,7 @@ let shopFeedbackTimer: number | null = null;
 const progress = new ProgressStore();
 let selectedMode: GameMode = 'vs-ai';
 let selectedDifficulty: AIDifficulty = 'medium';
+let selectedLeague: League = LEAGUES[0];
 
 const updater = new AppUpdater(renderUpdaterState);
 
@@ -617,7 +618,7 @@ document.querySelectorAll('.back-btn').forEach((btn) => {
   btn.addEventListener('click', () => showMenuView('home'));
 });
 
-// Play selectors
+// Play mode selectors (UN JUGADOR opens the 10-league menu directly!)
 document.querySelectorAll('#mode-grid .choice-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const mode = btn.getAttribute('data-mode') as GameMode;
@@ -625,18 +626,24 @@ document.querySelectorAll('#mode-grid .choice-btn').forEach((btn) => {
     document
       .querySelectorAll('#mode-grid .choice-btn')
       .forEach((b) => b.classList.toggle('selected', b === btn));
-    difficultySection.style.display = mode === 'vs-ai' ? 'block' : 'none';
+
+    if (mode === 'vs-ai') {
+      btnPlay.textContent = 'Elegir Liga';
+      showMenuView('leagues');
+      return;
+    }
+    btnPlay.textContent = 'Iniciar Partida';
   });
 });
 
-document.querySelectorAll('#diff-grid .choice-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const diff = btn.getAttribute('data-diff') as AIDifficulty;
-    selectedDifficulty = diff;
-    document
-      .querySelectorAll('#diff-grid .choice-btn')
-      .forEach((b) => b.classList.toggle('selected', b === btn));
-  });
+btnLeaguesBack.addEventListener('click', () => showMenuView('play'));
+
+btnLeaguePlay.addEventListener('click', () => {
+  const maxUnlocked = progress.getData().highestUnlockedLeague;
+  if (selectedLeague.tier > maxUnlocked) return;
+  selectedMode = 'vs-ai';
+  selectedDifficulty = selectedLeague.difficulty;
+  engine.startMatch('vs-ai', selectedLeague.difficulty, selectedLeague);
 });
 
 // Settings wiring
@@ -695,6 +702,55 @@ function renderMenuData(): void {
     `Nivel ${data.level}`;
   (document.getElementById('menu-coins-badge') as HTMLElement).innerHTML =
     `<span class="coin-dot"></span>${data.coins}`;
+
+  // Leagues list (1..10 progressive career ladder)
+  const maxUnlocked = data.highestUnlockedLeague;
+  if (selectedLeague.tier > maxUnlocked) {
+    selectedLeague =
+      LEAGUES.find((l) => l.tier === maxUnlocked) ?? LEAGUES[0];
+  }
+  leaguesProgressPill.textContent = `${maxUnlocked}/${LEAGUES.length} desbloqueadas`;
+  leaguesList.innerHTML = '';
+
+  for (const league of LEAGUES) {
+    const locked = league.tier > maxUnlocked;
+    const winsCount = data.leagueWins[league.id] ?? 0;
+    const isSelected = selectedLeague.id === league.id;
+    const skillPct = Math.round(league.aiSkill * 100);
+
+    const card = document.createElement('button');
+    card.className = `league-card${isSelected ? ' selected' : ''}${locked ? ' locked' : ''}`;
+    card.disabled = locked;
+    card.innerHTML = `
+      <div class="league-tier-badge" style="background:${locked ? '#1e293b' : league.accentColor};">
+        ${locked ? '🔒' : league.tier}
+      </div>
+      <div class="league-info">
+        <div class="league-name-row">
+          <strong>${league.name}</strong>
+          ${winsCount > 0 ? `<span class="league-won-badge">✓ ${winsCount}</span>` : ''}
+        </div>
+        <div class="league-desc">${league.description}</div>
+        <div class="league-meta">
+          <span>Rival: <b>${league.rivalName}</b></span>
+          <span>·</span>
+          <span>Dificultad: <b>${skillPct}%</b></span>
+        </div>
+      </div>
+      <div class="league-reward">
+        <span class="league-coins">+${league.rewardCoins}</span>
+        <span class="league-xp">+${league.rewardXp} XP</span>
+      </div>
+    `;
+    if (!locked) {
+      card.addEventListener('click', () => {
+        selectedLeague = league;
+        renderMenuData();
+      });
+    }
+    leaguesList.appendChild(card);
+  }
+  btnLeaguePlay.textContent = `Jugar · ${selectedLeague.rivalName}`;
 
   // Shop tab unlock counters
   const unlockedCuesCount = CUE_SKINS.filter((c) => data.unlockedCues.includes(c.id)).length;
@@ -773,7 +829,11 @@ function renderMenuData(): void {
 }
 
 btnPlay.addEventListener('click', () => {
-  engine.startMatch(selectedMode, selectedDifficulty);
+  if (selectedMode === 'vs-ai') {
+    showMenuView('leagues');
+    return;
+  }
+  engine.startMatch(selectedMode, selectedDifficulty, null);
 });
 
 btnMenu.addEventListener('click', () => {
@@ -787,7 +847,11 @@ btnGoMenu.addEventListener('click', () => {
 });
 
 btnGoRematch.addEventListener('click', () => {
-  engine.startMatch(selectedMode, selectedDifficulty);
+  engine.startMatch(
+    selectedMode,
+    selectedDifficulty,
+    selectedMode === 'vs-ai' ? selectedLeague : null,
+  );
 });
 
 btnMute.addEventListener('click', () => {
@@ -945,7 +1009,10 @@ function renderHUD(snap: GameSnapshot): void {
     const rewardsEl = document.getElementById('go-rewards') as HTMLElement;
     if (snap.rewards) {
       rewardsEl.style.display = 'block';
-      rewardsEl.textContent = `+${snap.rewards.coinsEarned} monedas · +${snap.rewards.xpEarned} XP${snap.rewards.leveledUp ? ' · ¡Subiste de nivel!' : ''}`;
+      const extra = snap.rewards.unlockedLeagueName
+        ? ` · ¡Nueva liga: ${snap.rewards.unlockedLeagueName}!`
+        : '';
+      rewardsEl.textContent = `+${snap.rewards.coinsEarned} monedas · +${snap.rewards.xpEarned} XP${snap.rewards.leveledUp ? ' · ¡Subiste de nivel!' : ''}${extra}`;
     } else {
       rewardsEl.style.display = 'none';
     }

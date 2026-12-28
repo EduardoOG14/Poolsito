@@ -26,6 +26,7 @@ import type {
   Ball,
   GameMode,
   GamePhase,
+  League,
   PlayerIndex,
   PlayerState,
   ShotTelemetry,
@@ -55,7 +56,13 @@ export interface GameSnapshot {
   foul: boolean;
   winner: PlayerIndex | null;
   winReason: string | null;
-  rewards: { coinsEarned: number; xpEarned: number; leveledUp: boolean } | null;
+  rewards: {
+    coinsEarned: number;
+    xpEarned: number;
+    leveledUp: boolean;
+    unlockedLeagueName?: string;
+  } | null;
+  activeLeague: League | null;
   muted: boolean;
   isBreakShot: boolean;
   turnBanner: TurnBanner | null;
@@ -73,6 +80,7 @@ export class PoolGameEngine {
   private phase: GamePhase = 'menu';
   private mode: GameMode = 'vs-ai';
   private difficulty: AIDifficulty = 'medium';
+  private activeLeague: League | null = null;
   private players: [PlayerState, PlayerState] = [
     { name: 'Jugador 1', group: null, isAI: false },
     { name: 'IA Media', group: null, isAI: true },
@@ -169,17 +177,23 @@ export class PoolGameEngine {
     this.stage.destroy();
   }
 
-  public startMatch(mode: GameMode, difficulty: AIDifficulty): void {
+  public startMatch(
+    mode: GameMode,
+    difficulty: AIDifficulty,
+    league: League | null = null,
+  ): void {
     if (this.aiTimer !== null) {
       clearTimeout(this.aiTimer);
       this.aiTimer = null;
     }
 
     this.mode = mode;
-    this.difficulty = difficulty;
+    this.activeLeague = mode === 'vs-ai' ? league : null;
+    this.difficulty = this.activeLeague ? this.activeLeague.difficulty : difficulty;
     const pName = this.progress.getData().playerName;
-    const aiLabel =
-      difficulty === 'easy'
+    const aiLabel = this.activeLeague
+      ? this.activeLeague.rivalName
+      : difficulty === 'easy'
         ? 'IA Fácil'
         : difficulty === 'hard'
           ? 'IA Difícil'
@@ -228,7 +242,12 @@ export class PoolGameEngine {
     if (mode === 'practice') {
       this.turnBanner = null;
     } else {
-      this.pushTurnBanner(0, 'Saque inicial');
+      this.pushTurnBanner(
+        0,
+        this.activeLeague
+          ? `Liga ${this.activeLeague.tier} · ${this.activeLeague.name}`
+          : 'Saque inicial',
+      );
     }
 
     this.sound.unlock();
@@ -734,6 +753,7 @@ export class PoolGameEngine {
         this.shotsTaken,
         this.ballsPocketedByP1,
         this.mode === 'vs-ai' ? this.difficulty : undefined,
+        this.activeLeague,
       );
       this.emitSnapshot();
       return;
@@ -831,6 +851,7 @@ export class PoolGameEngine {
       aiPlayer.group,
       this.difficulty,
       this.isBreakShot,
+      this.activeLeague?.aiSkill,
     );
 
     const cueBall = this.balls.find((b) => b.id === 0);
@@ -948,6 +969,7 @@ export class PoolGameEngine {
       isBreakShot: this.isBreakShot,
       turnBanner: this.turnBanner,
       canResume: this.hasActiveMatch,
+      activeLeague: this.activeLeague,
     });
   }
 }

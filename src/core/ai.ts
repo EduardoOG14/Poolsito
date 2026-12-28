@@ -48,20 +48,29 @@ export function chooseAIShot(
   aiGroup: BallGroup | null,
   difficulty: AIDifficulty,
   isBreakShot: boolean,
+  skillOverride?: number,
 ): AIShotDecision {
   const cueBall = balls.find((b) => b.id === 0);
   if (!cueBall || cueBall.pocketed) {
     return { dir: { x: 1, y: 0 }, speed: MAX_SHOT_SPEED * 0.65, spin: { x: 0, y: 0 } };
   }
 
+  // Smooth continuous skill 0..1 (falls back to coarse easy/medium/hard when not in a league)
+  const skill = clamp(
+    skillOverride ??
+      (difficulty === 'easy' ? 0.2 : difficulty === 'medium' ? 0.55 : 0.9),
+    0,
+    1,
+  );
+
   // Opening break shot
   if (isBreakShot) {
-    const jitter = difficulty === 'easy' ? 0.08 : difficulty === 'medium' ? 0.04 : 0.015;
+    const jitter = 0.11 * (1 - skill) + 0.01;
     const angle = (Math.random() - 0.5) * jitter;
     return {
       dir: { x: Math.cos(angle), y: Math.sin(angle) },
-      speed: MAX_SHOT_SPEED * (0.86 + Math.random() * 0.12),
-      spin: { x: 0, y: 0.15 },
+      speed: MAX_SHOT_SPEED * (0.76 + skill * 0.14 + Math.random() * 0.1),
+      spin: { x: 0, y: 0.12 + skill * 0.1 },
     };
   }
 
@@ -136,6 +145,11 @@ export function chooseAIShot(
       // Slight preference for corner pockets (slightly more forgiving geometry)
       if (pocket.kind === 'corner') score += 8;
 
+      // Low-skill dive-bar rivals occasionally choose suboptimal shots
+      if (skill < 0.75) {
+        score += (Math.random() - 0.5) * (1 - skill) * 55;
+      }
+
       if (score > bestScore) {
         bestScore = score;
         bestDir = cueToGhost;
@@ -160,11 +174,9 @@ export function chooseAIShot(
     bestSpeed = MAX_SHOT_SPEED * 0.56;
   }
 
-  // Humanize aim angle & power according to difficulty
-  const angleSpread =
-    difficulty === 'easy' ? 0.14 : difficulty === 'medium' ? 0.055 : 0.016;
-  const powerSpread =
-    difficulty === 'easy' ? 0.28 : difficulty === 'medium' ? 0.12 : 0.04;
+  // Humanize aim angle & power smoothly according to continuous league skill
+  const angleSpread = 0.21 * Math.pow(1 - skill, 1.35) + 0.008;
+  const powerSpread = 0.34 * (1 - skill) + 0.025;
 
   const baseAngle = Math.atan2(bestDir.y, bestDir.x);
   const noisyAngle = baseAngle + (Math.random() - 0.5) * angleSpread;

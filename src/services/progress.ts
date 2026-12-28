@@ -1,4 +1,4 @@
-import { CUE_SKINS, FELT_THEMES, REWARDS } from '../core/constants.ts';
+import { CUE_SKINS, FELT_THEMES, LEAGUES, REWARDS } from '../core/constants.ts';
 import type {
   AIDifficulty,
   CueSkin,
@@ -7,6 +7,7 @@ import type {
   FeltThemeId,
   GameMode,
   GameSettings,
+  League,
   MatchResult,
   PlayerIndex,
   ProgressData,
@@ -44,6 +45,8 @@ function createDefaultProgress(): ProgressData {
     unlockedFelts: ['classic-green'],
     selectedCue: 'classic-maple',
     unlockedCues: ['classic-maple'],
+    highestUnlockedLeague: 1,
+    leagueWins: {},
     settings: {
       muted: false,
       haptics: true,
@@ -142,7 +145,13 @@ export class ProgressStore {
     shotsTaken: number,
     ballsPocketedByPlayer: number,
     difficulty?: AIDifficulty,
-  ): { coinsEarned: number; xpEarned: number; leveledUp: boolean } {
+    league?: League | null,
+  ): {
+    coinsEarned: number;
+    xpEarned: number;
+    leveledUp: boolean;
+    unlockedLeagueName?: string;
+  } {
     const isPractice = mode === 'practice';
     if (isPractice) {
       const xpEarned = ballsPocketedByPlayer * REWARDS.perBallPocketed.xp;
@@ -156,10 +165,17 @@ export class ProgressStore {
     const playerWon = winner === 0;
     let base = REWARDS.lossMatch;
     if (playerWon) {
-      if (mode === 'local') base = REWARDS.winLocal;
-      else if (difficulty === 'easy') base = REWARDS.winVsEasy;
-      else if (difficulty === 'hard') base = REWARDS.winVsHard;
-      else base = REWARDS.winVsMedium;
+      if (mode === 'local') {
+        base = REWARDS.winLocal;
+      } else if (league) {
+        base = { coins: league.rewardCoins, xp: league.rewardXp };
+      } else if (difficulty === 'easy') {
+        base = REWARDS.winVsEasy;
+      } else if (difficulty === 'hard') {
+        base = REWARDS.winVsHard;
+      } else {
+        base = REWARDS.winVsMedium;
+      }
     }
 
     const coinsEarned =
@@ -170,11 +186,25 @@ export class ProgressStore {
     this.data.matchesPlayed += 1;
     this.data.ballsPocketed += ballsPocketedByPlayer;
 
+    let unlockedLeagueName: string | undefined;
     if (playerWon) {
       this.data.wins += 1;
       this.data.currentStreak += 1;
       if (this.data.currentStreak > this.data.bestStreak) {
         this.data.bestStreak = this.data.currentStreak;
+      }
+
+      if (league) {
+        this.data.leagueWins[league.id] =
+          (this.data.leagueWins[league.id] ?? 0) + 1;
+        if (
+          league.tier >= this.data.highestUnlockedLeague &&
+          league.tier < LEAGUES.length
+        ) {
+          this.data.highestUnlockedLeague = league.tier + 1;
+          const next = LEAGUES.find((l) => l.tier === league.tier + 1);
+          if (next) unlockedLeagueName = next.name;
+        }
       }
     } else {
       this.data.losses += 1;
@@ -184,6 +214,7 @@ export class ProgressStore {
     const result: MatchResult = {
       mode,
       difficulty,
+      leagueId: league?.id,
       winner,
       winReason,
       shotsTaken,
@@ -194,7 +225,7 @@ export class ProgressStore {
 
     const leveledUp = this.addRewards(coinsEarned, xpEarned);
     this.save();
-    return { coinsEarned, xpEarned, leveledUp };
+    return { coinsEarned, xpEarned, leveledUp, unlockedLeagueName };
   }
 
   public reset(): void {
@@ -233,6 +264,15 @@ export class ProgressStore {
           Array.isArray(parsed.unlockedCues) && parsed.unlockedCues.length > 0
             ? parsed.unlockedCues
             : ['classic-maple'],
+        highestUnlockedLeague:
+          typeof parsed.highestUnlockedLeague === 'number' &&
+          parsed.highestUnlockedLeague >= 1
+            ? Math.min(LEAGUES.length, Math.floor(parsed.highestUnlockedLeague))
+            : 1,
+        leagueWins:
+          parsed.leagueWins && typeof parsed.leagueWins === 'object'
+            ? parsed.leagueWins
+            : {},
         settings: {
           ...defaults.settings,
           ...(parsed.settings ?? {}),

@@ -22,10 +22,10 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Rediseñados los tacos en 2.5D procedural HiDPI (punta de cuero abombada y desgastada con tiza, virola marfil, arce veteado con pátina, puntas incrustadas, empuñadura de lino/cuero, anillo Hoppe y tope de goma) en mesa y tienda.",
-    "Reemplazados sonidos sintéticos por grabaciones reales de billar (.wav bajo licencia MIT de Classic-Pool-Game): choque de bolas, taco, banda y tronera.",
-    "Alargados los tacos en partida (398 px) y ampliada zona táctil de agarre (440 px) con pivote desde el taco sin voltear.",
-    "Implementado actualizador automático en la app por tag de GitHub Releases con plugin nativo Android InAppUpdaterPlugin."
+    "Implementado modo carrera de 10 Ligas progresivas bajo UN JUGADOR (desde Bar El Rincón Oxidado hasta Torneo Mundial Poolsito), con desbloqueo secuencial, rivales con nombre e IA de precisión continua.",
+    "Añadido botón verde esmeralda REANUDAR al abrir Menú con una partida en curso.",
+    "Aplicada tipografía clásica de bar Rye en mayúsculas doradas al rótulo POOLSITO y rediseñados tacos reales 2.5D procedurales.",
+    "Integrados sonidos reales de billar (.wav MIT) y pivote táctil desde el taco sin voltear la trayectoria."
   ],
   "agents_involved": [
     "Antigravity"

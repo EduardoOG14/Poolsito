@@ -145,9 +145,26 @@ export interface AimGuide {
   rayEnd: Vec2;
 }
 
+export interface League {
+  id: string;
+  tier: number; // 1..10
+  name: string;
+  description: string;
+  rivalName: string;
+  /** Smooth AI skill factor from 0 (dive-bar rookie) to 1 (world champion) */
+  aiSkill: number;
+  /** Derived coarse difficulty for backwards compatibility with history logs */
+  difficulty: AIDifficulty;
+  rewardCoins: number;
+  rewardXp: number;
+  /** Accent hex color evolving from rusty iron -> bronze -> silver -> gold -> diamond */
+  accentColor: string;
+}
+
 export interface MatchResult {
   mode: GameMode;
   difficulty?: AIDifficulty;
+  leagueId?: string;
   winner: PlayerIndex;
   winReason: string;
   shotsTaken: number;
@@ -197,6 +214,8 @@ export interface ProgressData {
   unlockedFelts: FeltThemeId[];
   selectedCue: CueSkinId;
   unlockedCues: CueSkinId[];
+  highestUnlockedLeague: number; // 1..10
+  leagueWins: Record<string, number>;
   settings: GameSettings;
   history: MatchResult[];
   updatedAt: number;
