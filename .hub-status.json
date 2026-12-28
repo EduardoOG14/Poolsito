@@ -1,0 +1,32 @@
+{
+  "name": "Poolsito",
+  "description": "Juego clásico de billar Bola 8 en 2D para Web y Android con motor de física propio, IA en 3 niveles y progreso local preparado para sincronización en la nube.",
+  "status": "en_pruebas",
+  "progress": 60,
+  "stack": [
+    "TypeScript",
+    "Vite",
+    "PixiJS v8",
+    "Web Audio API",
+    "Capacitor (Android)"
+  ],
+  "milestones": [
+    { "title": "Plan del proyecto y análisis de repositorios open source", "done": true },
+    { "title": "Motor de física 2D con sub-stepping y efecto (spin)", "done": true },
+    { "title": "Reglas de Bola 8, IA (3 niveles) y modo práctica", "done": true },
+    { "title": "Renderizador PixiJS v8 arcade premium, texturas procedurales y VFX", "done": true },
+    { "title": "Progreso local (monedas, nivel, rachas y paños)", "done": true },
+    { "title": "Sincronización en la nube (Web ↔ Android)", "done": false },
+    { "title": "Empaquetado nativo Android con Capacitor", "done": false },
+    { "title": "Multijugador online 1v1", "done": false }
+  ],
+  "latest_highlights": [
+    "Inicializado repositorio Git local con .gitignore y primer commit limpio de Poolsito listo para subir a GitHub.",
+    "Añadidos logo SVG Bola 14 con tacos cruzados en X y marca Poolsito en título, manifest y Capacitor.",
+    "Dividida la tienda en submenús TACOS y MESAS con contadores y scroll para escalar catálogos.",
+    "Unificado estilo 2.5D cenital en PixiJS v8 con rieles bajo la mesa, caída realista y cartel flotante de turno."
+  ],
+  "agents_involved": [
+    "Antigravity"
+  ]
+}

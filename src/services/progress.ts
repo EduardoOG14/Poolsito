@@ -1,0 +1,255 @@
+import { CUE_SKINS, FELT_THEMES, REWARDS } from '../core/constants.ts';
+import type {
+  AIDifficulty,
+  CueSkin,
+  CueSkinId,
+  FeltTheme,
+  FeltThemeId,
+  GameMode,
+  GameSettings,
+  MatchResult,
+  PlayerIndex,
+  ProgressData,
+} from '../core/types.ts';
+
+const STORAGE_KEY = 'pool8ball_progress_v1';
+
+/**
+ * Adapter interface reserved for Phase 3 (Supabase / Firebase cross-save).
+ * Keeping this boundary now allows swapping in cloud sync without touching game code.
+ */
+export interface CloudSyncAdapter {
+  pull(): Promise<ProgressData | null>;
+  push(data: ProgressData): Promise<void>;
+}
+
+export function xpForNextLevel(level: number): number {
+  return 100 + (level - 1) * 75;
+}
+
+function createDefaultProgress(): ProgressData {
+  return {
+    version: 1,
+    playerName: 'Jugador 1',
+    xp: 0,
+    level: 1,
+    coins: 60,
+    wins: 0,
+    losses: 0,
+    currentStreak: 0,
+    bestStreak: 0,
+    ballsPocketed: 0,
+    matchesPlayed: 0,
+    selectedFelt: 'classic-green',
+    unlockedFelts: ['classic-green'],
+    selectedCue: 'classic-maple',
+    unlockedCues: ['classic-maple'],
+    settings: {
+      muted: false,
+      haptics: true,
+      aimGuideMode: 'full',
+    },
+    history: [],
+    updatedAt: Date.now(),
+  };
+}
+
+export class ProgressStore {
+  private data: ProgressData;
+
+  constructor() {
+    this.data = this.load();
+  }
+
+  public getData(): ProgressData {
+    return this.data;
+  }
+
+  public getSelectedTheme(): FeltTheme {
+    return (
+      FELT_THEMES.find((t) => t.id === this.data.selectedFelt) ?? FELT_THEMES[0]
+    );
+  }
+
+  public getSelectedCue(): CueSkin {
+    return (
+      CUE_SKINS.find((c) => c.id === this.data.selectedCue) ?? CUE_SKINS[0]
+    );
+  }
+
+  public getSettings(): GameSettings {
+    return this.data.settings;
+  }
+
+  public updateSettings(patch: Partial<GameSettings>): void {
+    this.data.settings = { ...this.data.settings, ...patch };
+    this.save();
+  }
+
+  public selectOrUnlockCue(id: CueSkinId): { ok: boolean; reason?: string } {
+    const cue = CUE_SKINS.find((c) => c.id === id);
+    if (!cue) return { ok: false, reason: 'Taco no encontrado' };
+
+    if (this.data.unlockedCues.includes(id)) {
+      this.data.selectedCue = id;
+      this.save();
+      return { ok: true };
+    }
+
+    if (this.data.coins < cue.cost) {
+      return { ok: false, reason: `Necesitas ${cue.cost} monedas` };
+    }
+
+    this.data.coins -= cue.cost;
+    this.data.unlockedCues.push(id);
+    this.data.selectedCue = id;
+    this.save();
+    return { ok: true };
+  }
+
+  public setPlayerName(name: string): void {
+    const clean = name.trim().slice(0, 18);
+    if (!clean) return;
+    this.data.playerName = clean;
+    this.save();
+  }
+
+  public selectOrUnlockFelt(id: FeltThemeId): { ok: boolean; reason?: string } {
+    const theme = FELT_THEMES.find((t) => t.id === id);
+    if (!theme) return { ok: false, reason: 'Tema no encontrado' };
+
+    if (this.data.unlockedFelts.includes(id)) {
+      this.data.selectedFelt = id;
+      this.save();
+      return { ok: true };
+    }
+
+    if (this.data.coins < theme.cost) {
+      return { ok: false, reason: `Necesitas ${theme.cost} monedas` };
+    }
+
+    this.data.coins -= theme.cost;
+    this.data.unlockedFelts.push(id);
+    this.data.selectedFelt = id;
+    this.save();
+    return { ok: true };
+  }
+
+  public recordMatch(
+    mode: GameMode,
+    winner: PlayerIndex,
+    winReason: string,
+    shotsTaken: number,
+    ballsPocketedByPlayer: number,
+    difficulty?: AIDifficulty,
+  ): { coinsEarned: number; xpEarned: number; leveledUp: boolean } {
+    const isPractice = mode === 'practice';
+    if (isPractice) {
+      const xpEarned = ballsPocketedByPlayer * REWARDS.perBallPocketed.xp;
+      const coinsEarned = ballsPocketedByPlayer * REWARDS.perBallPocketed.coins;
+      this.data.ballsPocketed += ballsPocketedByPlayer;
+      const leveledUp = this.addRewards(coinsEarned, xpEarned);
+      this.save();
+      return { coinsEarned, xpEarned, leveledUp };
+    }
+
+    const playerWon = winner === 0;
+    let base = REWARDS.lossMatch;
+    if (playerWon) {
+      if (mode === 'local') base = REWARDS.winLocal;
+      else if (difficulty === 'easy') base = REWARDS.winVsEasy;
+      else if (difficulty === 'hard') base = REWARDS.winVsHard;
+      else base = REWARDS.winVsMedium;
+    }
+
+    const coinsEarned =
+      base.coins + ballsPocketedByPlayer * REWARDS.perBallPocketed.coins;
+    const xpEarned =
+      base.xp + ballsPocketedByPlayer * REWARDS.perBallPocketed.xp;
+
+    this.data.matchesPlayed += 1;
+    this.data.ballsPocketed += ballsPocketedByPlayer;
+
+    if (playerWon) {
+      this.data.wins += 1;
+      this.data.currentStreak += 1;
+      if (this.data.currentStreak > this.data.bestStreak) {
+        this.data.bestStreak = this.data.currentStreak;
+      }
+    } else {
+      this.data.losses += 1;
+      this.data.currentStreak = 0;
+    }
+
+    const result: MatchResult = {
+      mode,
+      difficulty,
+      winner,
+      winReason,
+      shotsTaken,
+      ballsPocketed: ballsPocketedByPlayer,
+      timestamp: Date.now(),
+    };
+    this.data.history = [result, ...this.data.history].slice(0, 20);
+
+    const leveledUp = this.addRewards(coinsEarned, xpEarned);
+    this.save();
+    return { coinsEarned, xpEarned, leveledUp };
+  }
+
+  public reset(): void {
+    this.data = createDefaultProgress();
+    this.save();
+  }
+
+  private addRewards(coins: number, xp: number): boolean {
+    this.data.coins += coins;
+    this.data.xp += xp;
+
+    let leveledUp = false;
+    while (this.data.xp >= xpForNextLevel(this.data.level)) {
+      this.data.xp -= xpForNextLevel(this.data.level);
+      this.data.level += 1;
+      this.data.coins += 25; // Bonus for leveling up
+      leveledUp = true;
+    }
+    return leveledUp;
+  }
+
+  private load(): ProgressData {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createDefaultProgress();
+      const parsed = JSON.parse(raw) as Partial<ProgressData>;
+      const defaults = createDefaultProgress();
+      return {
+        ...defaults,
+        ...parsed,
+        unlockedFelts:
+          Array.isArray(parsed.unlockedFelts) && parsed.unlockedFelts.length > 0
+            ? parsed.unlockedFelts
+            : ['classic-green'],
+        unlockedCues:
+          Array.isArray(parsed.unlockedCues) && parsed.unlockedCues.length > 0
+            ? parsed.unlockedCues
+            : ['classic-maple'],
+        settings: {
+          ...defaults.settings,
+          ...(parsed.settings ?? {}),
+        },
+        history: Array.isArray(parsed.history) ? parsed.history : [],
+      };
+    } catch {
+      return createDefaultProgress();
+    }
+  }
+
+  private save(): void {
+    this.data.updatedAt = Date.now();
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+    } catch {
+      // Storage unavailable (private mode or quota)
+    }
+  }
+}

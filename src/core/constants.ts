@@ -1,0 +1,334 @@
+import type {
+  CueSkin,
+  CushionRailPoly,
+  CushionSegment,
+  FeltTheme,
+  Pocket,
+  TableConfig,
+} from './types.ts';
+
+export const PLAY_WIDTH = 900;
+export const PLAY_HEIGHT = 450;
+export const RAIL_WIDTH = 52;
+export const BALL_RADIUS = 13;
+
+export const CORNER_POCKET_RADIUS = 23;
+export const SIDE_POCKET_RADIUS = 20.5;
+export const CORNER_GAP = 32;
+export const SIDE_HALF_GAP = 27;
+export const CUSHION_DEPTH = 15;
+
+export const PHYSICS_SUBSTEPS = 8;
+export const FIXED_DT = 1 / 60;
+export const MAX_SHOT_SPEED = 1180;
+export const MIN_SHOT_SPEED = 68;
+
+/** Linear deceleration on the felt (px/s^2) — balanced glide */
+export const ROLLING_FRICTION = 155;
+/** Subtle viscous damping per 60Hz frame */
+export const LINEAR_DAMPING = 0.9978;
+/** Velocity below which a ball is considered stopped */
+export const STOP_SPEED_THRESHOLD = 3.8;
+/** Ball-to-ball restitution */
+export const BALL_RESTITUTION = 0.96;
+/** Ball-to-cushion restitution */
+export const CUSHION_RESTITUTION = 0.82;
+/** How strongly spin decays per second */
+export const SPIN_DECAY_PER_SEC = 1.25;
+/** Strength of follow/draw transfer after first ball collision */
+export const FOLLOW_DRAW_FACTOR = 0.45;
+/** Strength of horizontal English deflection on cushions */
+export const ENGLISH_CUSHION_FACTOR = 0.30;
+
+const BUILT_GEOMETRY = buildTableGeometry(PLAY_WIDTH, PLAY_HEIGHT);
+
+export const TABLE_CONFIG: TableConfig = {
+  playWidth: PLAY_WIDTH,
+  playHeight: PLAY_HEIGHT,
+  railWidth: RAIL_WIDTH,
+  ballRadius: BALL_RADIUS,
+  headStringX: PLAY_WIDTH * 0.25,
+  footSpot: { x: PLAY_WIDTH * 0.72, y: PLAY_HEIGHT * 0.5 },
+  headSpot: { x: PLAY_WIDTH * 0.24, y: PLAY_HEIGHT * 0.5 },
+  pockets: createPockets(PLAY_WIDTH, PLAY_HEIGHT),
+  cushions: BUILT_GEOMETRY.cushions,
+  railPolys: BUILT_GEOMETRY.railPolys,
+};
+
+function createPockets(w: number, h: number): Pocket[] {
+  return [
+    {
+      id: 0,
+      x: -4,
+      y: -4,
+      radius: CORNER_POCKET_RADIUS,
+      visualRadius: 24,
+      kind: 'corner',
+    },
+    {
+      id: 1,
+      x: w / 2,
+      y: -9,
+      radius: SIDE_POCKET_RADIUS,
+      visualRadius: 22,
+      kind: 'side',
+    },
+    {
+      id: 2,
+      x: w + 4,
+      y: -4,
+      radius: CORNER_POCKET_RADIUS,
+      visualRadius: 24,
+      kind: 'corner',
+    },
+    {
+      id: 3,
+      x: -4,
+      y: h + 4,
+      radius: CORNER_POCKET_RADIUS,
+      visualRadius: 24,
+      kind: 'corner',
+    },
+    {
+      id: 4,
+      x: w / 2,
+      y: h + 9,
+      radius: SIDE_POCKET_RADIUS,
+      visualRadius: 22,
+      kind: 'side',
+    },
+    {
+      id: 5,
+      x: w + 4,
+      y: h + 4,
+      radius: CORNER_POCKET_RADIUS,
+      visualRadius: 24,
+      kind: 'corner',
+    },
+  ];
+}
+
+/**
+ * Builds the exact 6 cushion rail polygons and matching physics collision segments
+ * (including angled pocket jaws) so rendered rails and ball bounces match 1:1.
+ */
+function buildTableGeometry(
+  w: number,
+  h: number,
+): { cushions: CushionSegment[]; railPolys: CushionRailPoly[] } {
+  const cg = CORNER_GAP;
+  const sg = SIDE_HALF_GAP;
+  const cd = CUSHION_DEPTH;
+  const mid = w / 2;
+
+  const railPolys: CushionRailPoly[] = [
+    // Top-left rail
+    {
+      points: [
+        { x: cg - 13, y: -cd },
+        { x: mid - sg + 5, y: -cd },
+        { x: mid - sg, y: 0 },
+        { x: cg, y: 0 },
+      ],
+      facingStart: { x: cg, y: 0 },
+      facingEnd: { x: mid - sg, y: 0 },
+    },
+    // Top-right rail
+    {
+      points: [
+        { x: mid + sg - 5, y: -cd },
+        { x: w - cg + 13, y: -cd },
+        { x: w - cg, y: 0 },
+        { x: mid + sg, y: 0 },
+      ],
+      facingStart: { x: mid + sg, y: 0 },
+      facingEnd: { x: w - cg, y: 0 },
+    },
+    // Bottom-left rail
+    {
+      points: [
+        { x: cg, y: h },
+        { x: mid - sg, y: h },
+        { x: mid - sg + 5, y: h + cd },
+        { x: cg - 13, y: h + cd },
+      ],
+      facingStart: { x: cg, y: h },
+      facingEnd: { x: mid - sg, y: h },
+    },
+    // Bottom-right rail
+    {
+      points: [
+        { x: mid + sg, y: h },
+        { x: w - cg, y: h },
+        { x: w - cg + 13, y: h + cd },
+        { x: mid + sg - 5, y: h + cd },
+      ],
+      facingStart: { x: mid + sg, y: h },
+      facingEnd: { x: w - cg, y: h },
+    },
+    // Left rail
+    {
+      points: [
+        { x: -cd, y: cg - 13 },
+        { x: 0, y: cg },
+        { x: 0, y: h - cg },
+        { x: -cd, y: h - cg + 13 },
+      ],
+      facingStart: { x: 0, y: cg },
+      facingEnd: { x: 0, y: h - cg },
+    },
+    // Right rail
+    {
+      points: [
+        { x: w, y: cg },
+        { x: w + cd, y: cg - 13 },
+        { x: w + cd, y: h - cg + 13 },
+        { x: w, y: h - cg },
+      ],
+      facingStart: { x: w, y: cg },
+      facingEnd: { x: w, y: h - cg },
+    },
+  ];
+
+  // Emit exact active edges (left jaw, main cushion face, right jaw) for all 6 rails
+  const cushions: CushionSegment[] = [
+    // Top-left
+    { ax: cg - 13, ay: -cd, bx: cg, by: 0, kind: 'jaw' },
+    { ax: cg, ay: 0, bx: mid - sg, by: 0, kind: 'rail' },
+    { ax: mid - sg, ay: 0, bx: mid - sg + 5, by: -cd, kind: 'jaw' },
+    // Top-right
+    { ax: mid + sg - 5, ay: -cd, bx: mid + sg, by: 0, kind: 'jaw' },
+    { ax: mid + sg, ay: 0, bx: w - cg, by: 0, kind: 'rail' },
+    { ax: w - cg, ay: 0, bx: w - cg + 13, by: -cd, kind: 'jaw' },
+    // Bottom-left
+    { ax: cg - 13, ay: h + cd, bx: cg, by: h, kind: 'jaw' },
+    { ax: cg, ay: h, bx: mid - sg, by: h, kind: 'rail' },
+    { ax: mid - sg, ay: h, bx: mid - sg + 5, by: h + cd, kind: 'jaw' },
+    // Bottom-right
+    { ax: mid + sg - 5, ay: h + cd, bx: mid + sg, by: h, kind: 'jaw' },
+    { ax: mid + sg, ay: h, bx: w - cg, by: h, kind: 'rail' },
+    { ax: w - cg, ay: h, bx: w - cg + 13, by: h + cd, kind: 'jaw' },
+    // Left
+    { ax: -cd, ay: cg - 13, bx: 0, by: cg, kind: 'jaw' },
+    { ax: 0, ay: cg, bx: 0, by: h - cg, kind: 'rail' },
+    { ax: 0, ay: h - cg, bx: -cd, by: h - cg + 13, kind: 'jaw' },
+    // Right
+    { ax: w + cd, ay: cg - 13, bx: w, by: cg, kind: 'jaw' },
+    { ax: w, ay: cg, bx: w, by: h - cg, kind: 'rail' },
+    { ax: w, ay: h - cg, bx: w + cd, by: h - cg + 13, kind: 'jaw' },
+  ];
+
+  return { cushions, railPolys };
+}
+
+export const BALL_COLORS: Record<number, string> = {
+  0: '#f8fafc', // Cue ball
+  1: '#ffc400', // Vibrant Amber Yellow
+  2: '#2563eb', // Rich Cobalt Blue
+  3: '#ef233c', // Crisp Arcade Red
+  4: '#7c3aed', // Electric Violet
+  5: '#ff6d00', // Vivid Tangerine
+  6: '#00a86b', // Emerald Green
+  7: '#9b1c31', // Deep Ruby Maroon
+  8: '#141821', // Obsidian 8-ball
+  9: '#ffc400',
+  10: '#2563eb',
+  11: '#ef233c',
+  12: '#7c3aed',
+  13: '#ff6d00',
+  14: '#00a86b',
+  15: '#9b1c31',
+};
+
+export const FELT_THEMES: FeltTheme[] = [
+  {
+    id: 'classic-green',
+    name: 'Esmeralda Club',
+    feltMain: '#0f7a53',
+    feltLight: '#1fa971',
+    feltDark: '#063d29',
+    railWood: '#4a2b1b',
+    railWoodHighlight: '#7a4b2f',
+    railBorder: '#24130b',
+    trimAccent: '#e2b55a',
+    cushionMain: '#0b5c3e',
+    cushionBevel: '#22b37a',
+    pocketMetal: '#d9b15c',
+    lampTint: '#fff3cc',
+    cost: 0,
+  },
+  {
+    id: 'tournament-blue',
+    name: 'Zafiro Torneo',
+    feltMain: '#1458a8',
+    feltLight: '#2882e0',
+    feltDark: '#0a2d5c',
+    railWood: '#2b2019',
+    railWoodHighlight: '#544033',
+    railBorder: '#140e0b',
+    trimAccent: '#7dd3fc',
+    cushionMain: '#0e4280',
+    cushionBevel: '#3898f0',
+    pocketMetal: '#cbd5e1',
+    lampTint: '#e0f2fe',
+    cost: 150,
+  },
+  {
+    id: 'burgundy-red',
+    name: 'Neón Burdeos',
+    feltMain: '#8f1d41',
+    feltLight: '#c22b5b',
+    feltDark: '#470b1f',
+    railWood: '#221728',
+    railWoodHighlight: '#412b4d',
+    railBorder: '#110a14',
+    trimAccent: '#f472b6',
+    cushionMain: '#6d1330',
+    cushionBevel: '#d93d70',
+    pocketMetal: '#f5b800',
+    lampTint: '#ffe4ec',
+    cost: 300,
+  },
+];
+
+export const CUE_SKINS: CueSkin[] = [
+  {
+    id: 'classic-maple',
+    name: 'Clásico Arce',
+    shaftColor: '#f0cd94',
+    buttColor: '#2a1a14',
+    wrapColor: '#164e63',
+    collarColor: '#d9b15c',
+    tipColor: '#38bdf8',
+    cost: 0,
+  },
+  {
+    id: 'club-teal',
+    name: 'Esmeralda Pro',
+    shaftColor: '#f5e1bd',
+    buttColor: '#0e241d',
+    wrapColor: '#10b981',
+    collarColor: '#e2e8f0',
+    tipColor: '#2dd4bf',
+    cost: 120,
+  },
+  {
+    id: 'obsidian-gold',
+    name: 'Obsidiana Oro',
+    shaftColor: '#e7e2d5',
+    buttColor: '#111318',
+    wrapColor: '#b45309',
+    collarColor: '#f5b800',
+    tipColor: '#fbbf24',
+    cost: 250,
+  },
+];
+
+export const REWARDS = {
+  winVsEasy: { coins: 40, xp: 60 },
+  winVsMedium: { coins: 75, xp: 110 },
+  winVsHard: { coins: 120, xp: 180 },
+  winLocal: { coins: 35, xp: 50 },
+  lossMatch: { coins: 15, xp: 25 },
+  perBallPocketed: { coins: 5, xp: 8 },
+};

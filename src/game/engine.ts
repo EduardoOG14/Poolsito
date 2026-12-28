@@ -1,0 +1,885 @@
+import { SoundEngine } from '../audio/sound.ts';
+import { chooseAIShot } from '../core/ai.ts';
+import {
+  FIXED_DT,
+  MAX_SHOT_SPEED,
+  MIN_SHOT_SPEED,
+  TABLE_CONFIG,
+} from '../core/constants.ts';
+import {
+  clamp,
+  computeAimGuide,
+  isPointInValidCueArea,
+  normalize,
+} from '../core/geometry.ts';
+import {
+  applyCueShot,
+  areBallsMoving,
+  createEmptyTelemetry,
+  createRack,
+  stepPhysics,
+  updatePocketAnimations,
+} from '../core/physics.ts';
+import { evaluateTurn, getBallGroup, isOnEightBall } from '../core/rules.ts';
+import type {
+  AIDifficulty,
+  Ball,
+  GameMode,
+  GamePhase,
+  PlayerIndex,
+  PlayerState,
+  ShotTelemetry,
+  SpinInput,
+  Vec2,
+} from '../core/types.ts';
+import { PixiStage } from '../render/PixiStage.ts';
+import { ProgressStore } from '../services/progress.ts';
+
+export interface TurnBanner {
+  seq: number;
+  title: string;
+  subtitle: string;
+  variant: 'p0' | 'p1' | 'ai';
+}
+
+export interface GameSnapshot {
+  phase: GamePhase;
+  mode: GameMode;
+  difficulty: AIDifficulty;
+  players: [PlayerState, PlayerState];
+  currentTurn: PlayerIndex;
+  balls: Ball[];
+  power: number;
+  spin: SpinInput;
+  message: string;
+  foul: boolean;
+  winner: PlayerIndex | null;
+  winReason: string | null;
+  rewards: { coinsEarned: number; xpEarned: number; leveledUp: boolean } | null;
+  muted: boolean;
+  isBreakShot: boolean;
+  turnBanner: TurnBanner | null;
+}
+
+export class PoolGameEngine {
+  private canvas: HTMLCanvasElement;
+  private stage: PixiStage;
+  private progress: ProgressStore;
+  private sound: SoundEngine;
+  private onSnapshot: (snap: GameSnapshot) => void;
+  private onPowerSync?: (power: number) => void;
+
+  private phase: GamePhase = 'menu';
+  private mode: GameMode = 'vs-ai';
+  private difficulty: AIDifficulty = 'medium';
+  private players: [PlayerState, PlayerState] = [
+    { name: 'Jugador 1', group: null, isAI: false },
+    { name: 'IA Media', group: null, isAI: true },
+  ];
+  private currentTurn: PlayerIndex = 0;
+  private balls: Ball[] = createRack(TABLE_CONFIG);
+  private aimDir: Vec2 = { x: 1, y: 0 };
+  private power = 0;
+  private spin: SpinInput = { x: 0, y: 0 };
+  private isBreakShot = true;
+  private restrictToKitchen = false;
+  private ghostCuePos: Vec2 | null = null;
+  private ghostCueValid = true;
+  private telemetry: ShotTelemetry = createEmptyTelemetry();
+  private message = '';
+  private foul = false;
+  private winner: PlayerIndex | null = null;
+  private winReason: string | null = null;
+  private rewards: GameSnapshot['rewards'] = null;
+
+  private shotsTaken = 0;
+  private ballsPocketedByP1 = 0;
+  private pocketSequence = 0;
+  private turnBannerSeq = 0;
+  private turnBanner: TurnBanner | null = null;
+
+  // Animation loop state
+  private rafId: number | null = null;
+  private lastFrameTime = 0;
+  private accumulator = 0;
+  private aiTimer: number | null = null;
+  private destroyed = false;
+  private resizeObserver: ResizeObserver | null = null;
+
+  // Pointer & keyboard interaction state
+  private activePointerId: number | null = null;
+  private isChargingOnCanvas = false;
+  private chargeStartClient: Vec2 = { x: 0, y: 0 };
+  private isChargingWithKey = false;
+  private keyChargeDir = 1;
+  private heldNudge = 0;
+  private uiPowerLock = false;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    progress: ProgressStore,
+    onSnapshot: (snap: GameSnapshot) => void,
+    onPowerSync?: (power: number) => void,
+  ) {
+    this.canvas = canvas;
+    this.stage = new PixiStage(TABLE_CONFIG);
+    this.progress = progress;
+    this.sound = new SoundEngine();
+    this.sound.setMuted(this.progress.getSettings().muted);
+    this.onSnapshot = onSnapshot;
+    this.onPowerSync = onPowerSync;
+
+    this.bindEvents();
+    this.emitSnapshot();
+
+    void this.stage.init(canvas).then(() => {
+      if (this.destroyed) return;
+      this.stage.resize();
+      this.startLoop();
+    });
+
+    if (typeof ResizeObserver !== 'undefined' && canvas.parentElement) {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.stage.resize();
+      });
+      this.resizeObserver.observe(canvas.parentElement);
+    }
+  }
+
+  public destroy(): void {
+    this.destroyed = true;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    if (this.aiTimer !== null) clearTimeout(this.aiTimer);
+    window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('keydown', this.handleKeyDown);
+    window.removeEventListener('keyup', this.handleKeyUp);
+    this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
+    window.removeEventListener('pointermove', this.handlePointerMove);
+    window.removeEventListener('pointerup', this.handlePointerUp);
+    window.removeEventListener('pointercancel', this.handlePointerUp);
+    this.stage.destroy();
+  }
+
+  public startMatch(mode: GameMode, difficulty: AIDifficulty): void {
+    if (this.aiTimer !== null) {
+      clearTimeout(this.aiTimer);
+      this.aiTimer = null;
+    }
+
+    this.mode = mode;
+    this.difficulty = difficulty;
+    const pName = this.progress.getData().playerName;
+    const aiLabel =
+      difficulty === 'easy'
+        ? 'IA Fácil'
+        : difficulty === 'hard'
+          ? 'IA Difícil'
+          : 'IA Media';
+
+    this.players =
+      mode === 'vs-ai'
+        ? [
+            { name: pName, group: null, isAI: false },
+            { name: aiLabel, group: null, isAI: true },
+          ]
+        : mode === 'local'
+          ? [
+              { name: pName, group: null, isAI: false },
+              { name: 'Jugador 2', group: null, isAI: false },
+            ]
+          : [
+              { name: pName, group: null, isAI: false },
+              { name: 'Práctica', group: null, isAI: false },
+            ];
+
+    this.balls = createRack(TABLE_CONFIG);
+    this.currentTurn = 0;
+    this.aimDir = { x: 1, y: 0 };
+    this.cancelCharge();
+    this.spin = { x: 0, y: 0 };
+    this.isBreakShot = true;
+    this.restrictToKitchen = false;
+    this.ghostCuePos = null;
+    this.telemetry = createEmptyTelemetry();
+    this.foul = false;
+    this.winner = null;
+    this.winReason = null;
+    this.rewards = null;
+    this.shotsTaken = 0;
+    this.ballsPocketedByP1 = 0;
+    this.pocketSequence = 0;
+    this.phase = 'aiming';
+    this.message =
+      mode === 'practice'
+        ? 'Modo práctica: apunta y dispara libremente.'
+        : `Saque inicial — Turno de ${this.players[0].name}`;
+
+    if (mode === 'practice') {
+      this.turnBanner = null;
+    } else {
+      this.pushTurnBanner(0, 'Saque inicial');
+    }
+
+    this.sound.unlock();
+    this.emitSnapshot();
+    requestAnimationFrame(() => {
+      if (!this.destroyed) this.stage.resize();
+    });
+  }
+
+  public returnToMenu(): void {
+    if (this.aiTimer !== null) {
+      clearTimeout(this.aiTimer);
+      this.aiTimer = null;
+    }
+    this.phase = 'menu';
+    this.turnBanner = null;
+    this.cancelCharge();
+    this.ghostCuePos = null;
+    this.emitSnapshot();
+  }
+
+  public setSpin(spin: SpinInput): void {
+    const mag = Math.hypot(spin.x, spin.y);
+    if (mag > 1) {
+      this.spin = { x: spin.x / mag, y: spin.y / mag };
+    } else {
+      this.spin = { x: clamp(spin.x, -1, 1), y: clamp(spin.y, -1, 1) };
+    }
+    this.emitSnapshot();
+  }
+
+  public setPowerPreview(value: number): void {
+    if (this.phase !== 'aiming') return;
+    this.power = clamp(value, 0, 1);
+  }
+
+  public setUiPowerLock(locked: boolean): void {
+    this.uiPowerLock = locked;
+  }
+
+  public cancelCharge(): void {
+    this.isChargingOnCanvas = false;
+    this.isChargingWithKey = false;
+    this.activePointerId = null;
+    this.power = 0;
+  }
+
+  public fireShot(powerRatio: number): void {
+    if (this.phase !== 'aiming') return;
+    const clamped = clamp(powerRatio, 0, 1);
+    if (clamped < 0.04) {
+      this.power = 0;
+      return;
+    }
+
+    const cueBall = this.balls.find((b) => b.id === 0);
+    if (!cueBall || cueBall.pocketed) return;
+
+    const speed =
+      MIN_SHOT_SPEED + (MAX_SHOT_SPEED - MIN_SHOT_SPEED) * clamped;
+    this.telemetry = createEmptyTelemetry();
+    const ev = applyCueShot(cueBall, this.aimDir.x, this.aimDir.y, speed, this.spin);
+    this.sound.playEvents([ev]);
+    this.stage.handleShotEvents([ev], this.balls);
+    this.stage.triggerShotFollowThrough(
+      cueBall.x,
+      cueBall.y,
+      this.aimDir,
+      clamped,
+    );
+    this.vibrate(Math.round(12 + clamped * 28));
+
+    if (this.currentTurn === 0) {
+      this.shotsTaken += 1;
+    }
+
+    this.power = 0;
+    this.spin = { x: 0, y: 0 };
+    this.phase = 'simulating';
+    this.emitSnapshot();
+  }
+
+  public nudgeAim(deltaRadians: number): void {
+    if (this.phase !== 'aiming') return;
+    const a = Math.atan2(this.aimDir.y, this.aimDir.x) + deltaRadians;
+    this.aimDir = { x: Math.cos(a), y: Math.sin(a) };
+  }
+
+  public toggleMute(): boolean {
+    const next = !this.sound.isMuted();
+    this.sound.setMuted(next);
+    this.progress.updateSettings({ muted: next });
+    this.emitSnapshot();
+    return next;
+  }
+
+  public syncSettings(): void {
+    this.sound.setMuted(this.progress.getSettings().muted);
+    this.emitSnapshot();
+  }
+
+  public rerackPractice(): void {
+    if (this.mode !== 'practice') return;
+    this.startMatch('practice', this.difficulty);
+  }
+
+  private bindEvents(): void {
+    window.addEventListener('resize', this.handleResize);
+    window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('keyup', this.handleKeyUp);
+    this.canvas.addEventListener('pointerdown', this.handlePointerDown);
+    this.canvas.addEventListener('contextmenu', this.handleContextMenu);
+    window.addEventListener('pointermove', this.handlePointerMove);
+    window.addEventListener('pointerup', this.handlePointerUp);
+    window.addEventListener('pointercancel', this.handlePointerUp);
+  }
+
+  private handleContextMenu = (ev: MouseEvent): void => {
+    ev.preventDefault();
+    if (this.isChargingOnCanvas || this.isChargingWithKey) {
+      this.cancelCharge();
+    }
+  };
+
+  private handleKeyDown = (ev: KeyboardEvent): void => {
+    if (this.phase !== 'aiming') return;
+    if (ev.code === 'Escape') {
+      this.cancelCharge();
+      return;
+    }
+    if (ev.code === 'Space' && !ev.repeat) {
+      ev.preventDefault();
+      this.sound.unlock();
+      if (!this.isChargingWithKey) {
+        this.isChargingWithKey = true;
+        this.keyChargeDir = 1;
+        this.power = 0;
+      }
+      return;
+    }
+    if (ev.code === 'ArrowLeft' || ev.code === 'KeyA') {
+      ev.preventDefault();
+      this.heldNudge = ev.shiftKey ? -0.18 : -0.7;
+    } else if (ev.code === 'ArrowRight' || ev.code === 'KeyD') {
+      ev.preventDefault();
+      this.heldNudge = ev.shiftKey ? 0.18 : 0.7;
+    }
+  };
+
+  private handleKeyUp = (ev: KeyboardEvent): void => {
+    if (ev.code === 'Space' && this.isChargingWithKey) {
+      ev.preventDefault();
+      const shootPower = this.power;
+      this.isChargingWithKey = false;
+      this.fireShot(shootPower);
+      return;
+    }
+    if (
+      ev.code === 'ArrowLeft' ||
+      ev.code === 'KeyA' ||
+      ev.code === 'ArrowRight' ||
+      ev.code === 'KeyD'
+    ) {
+      this.heldNudge = 0;
+    }
+  };
+
+  private handleResize = (): void => {
+    this.resize();
+  };
+
+  private resize(): void {
+    this.stage.resize();
+  }
+
+  private screenToTable(clientX: number, clientY: number): Vec2 {
+    const rect = this.canvas.getBoundingClientRect();
+    const localX = clientX - rect.left;
+    const localY = clientY - rect.top;
+    return {
+      x: (localX - this.stage.view.offsetX) / this.stage.view.scale,
+      y: (localY - this.stage.view.offsetY) / this.stage.view.scale,
+    };
+  }
+
+  private handlePointerDown = (ev: PointerEvent): void => {
+    this.sound.unlock();
+    if (this.phase !== 'aiming' && this.phase !== 'ball-in-hand') return;
+
+    // Right-click cancels a shot in progress
+    if (ev.pointerType === 'mouse' && ev.button === 2) {
+      this.cancelCharge();
+      return;
+    }
+    if (this.activePointerId !== null) return;
+
+    this.activePointerId = ev.pointerId;
+    const p = this.screenToTable(ev.clientX, ev.clientY);
+
+    if (this.phase === 'ball-in-hand') {
+      this.updateBallInHandPreview(p);
+      return;
+    }
+
+    // Desktop mouse: click-and-hold LOCKS aim and pulls back to charge power
+    if (ev.pointerType === 'mouse' && ev.button === 0) {
+      this.aimToward(p);
+      this.isChargingOnCanvas = true;
+      this.chargeStartClient = { x: ev.clientX, y: ev.clientY };
+      this.power = 0;
+      return;
+    }
+
+    // Touch: dragging directly on the table aims smoothly
+    this.aimToward(p);
+  };
+
+  private handlePointerMove = (ev: PointerEvent): void => {
+    if (this.phase !== 'aiming' && this.phase !== 'ball-in-hand') return;
+    if (this.activePointerId !== null && ev.pointerId !== this.activePointerId) {
+      return;
+    }
+
+    if (this.phase === 'ball-in-hand') {
+      const p = this.screenToTable(ev.clientX, ev.clientY);
+      this.updateBallInHandPreview(p);
+      return;
+    }
+
+    // If charging by dragging backward on canvas, keep aim LOCKED and update power
+    if (this.isChargingOnCanvas && ev.pointerId === this.activePointerId) {
+      const dx = this.chargeStartClient.x - ev.clientX;
+      const dy = this.chargeStartClient.y - ev.clientY;
+      // Pull opposite to the locked aim direction increases power
+      const pullDist = dx * this.aimDir.x + dy * this.aimDir.y;
+      const maxPullPx = 190;
+      this.power = clamp(pullDist / maxPullPx, 0, 1);
+      return;
+    }
+
+    // Do not disturb aim while charging with Space or dragging the sidebar power bar
+    if (this.isChargingWithKey || this.uiPowerLock) {
+      return;
+    }
+
+    // Desktop hover aiming: ONLY when pointer is directly over the canvas
+    if (ev.pointerType === 'mouse') {
+      if (ev.target !== this.canvas) return;
+      const p = this.screenToTable(ev.clientX, ev.clientY);
+      this.aimToward(p);
+      return;
+    }
+
+    // Touch drag on canvas aims smoothly
+    if (this.activePointerId === ev.pointerId) {
+      const p = this.screenToTable(ev.clientX, ev.clientY);
+      this.aimToward(p);
+    }
+  };
+
+  private handlePointerUp = (ev: PointerEvent): void => {
+    if (this.activePointerId !== ev.pointerId) return;
+    this.activePointerId = null;
+
+    if (this.isChargingOnCanvas) {
+      const shootPower = this.power;
+      this.isChargingOnCanvas = false;
+      if (shootPower >= 0.04) {
+        this.fireShot(shootPower);
+      } else {
+        this.power = 0;
+      }
+      return;
+    }
+
+    if (this.phase === 'ball-in-hand') {
+      const p = this.screenToTable(ev.clientX, ev.clientY);
+      this.updateBallInHandPreview(p);
+      if (this.ghostCuePos && this.ghostCueValid) {
+        const cueBall = this.balls.find((b) => b.id === 0);
+        if (cueBall) {
+          cueBall.x = this.ghostCuePos.x;
+          cueBall.y = this.ghostCuePos.y;
+          cueBall.vx = 0;
+          cueBall.vy = 0;
+          cueBall.pocketed = false;
+          cueBall.pocketAnim = 0;
+        }
+        this.restrictToKitchen = false;
+        this.ghostCuePos = null;
+        this.phase = 'aiming';
+        this.message = `Blanca colocada — Turno de ${this.players[this.currentTurn].name}`;
+        this.emitSnapshot();
+      }
+    }
+  };
+
+  private aimToward(tablePos: Vec2): void {
+    const cueBall = this.balls.find((b) => b.id === 0);
+    if (!cueBall || cueBall.pocketed) return;
+    const dx = tablePos.x - cueBall.x;
+    const dy = tablePos.y - cueBall.y;
+    if (Math.hypot(dx, dy) < 6) return;
+    this.aimDir = normalize(dx, dy);
+  }
+
+  private updateBallInHandPreview(p: Vec2): void {
+    const r = TABLE_CONFIG.ballRadius;
+    const maxX = this.restrictToKitchen
+      ? TABLE_CONFIG.headStringX - r
+      : TABLE_CONFIG.playWidth - r;
+    const clampedX = clamp(p.x, r, maxX);
+    const clampedY = clamp(p.y, r, TABLE_CONFIG.playHeight - r);
+    this.ghostCuePos = { x: clampedX, y: clampedY };
+    this.ghostCueValid = isPointInValidCueArea(
+      clampedX,
+      clampedY,
+      this.balls,
+      TABLE_CONFIG,
+      this.restrictToKitchen,
+    );
+  }
+
+  private startLoop(): void {
+    this.lastFrameTime = performance.now();
+    const tick = (now: number) => {
+      const elapsed = Math.min(0.05, (now - this.lastFrameTime) / 1000);
+      this.lastFrameTime = now;
+
+      this.update(elapsed);
+      this.render(elapsed);
+      if (this.onPowerSync && !this.uiPowerLock) {
+        this.onPowerSync(this.power);
+      }
+
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  private update(dt: number): void {
+    updatePocketAnimations(this.balls, dt);
+
+    if (this.phase === 'aiming') {
+      if (this.heldNudge !== 0 && !this.isChargingOnCanvas) {
+        this.nudgeAim(this.heldNudge * dt);
+      }
+      if (this.isChargingWithKey) {
+        this.power += this.keyChargeDir * dt * 1.15;
+        if (this.power >= 1) {
+          this.power = 1;
+          this.keyChargeDir = -1;
+        } else if (this.power <= 0.05) {
+          this.power = 0.05;
+          this.keyChargeDir = 1;
+        }
+      }
+    }
+
+    if (this.phase === 'simulating') {
+      this.accumulator += dt;
+      while (this.accumulator >= FIXED_DT) {
+        const events = stepPhysics(
+          this.balls,
+          TABLE_CONFIG,
+          FIXED_DT,
+          this.telemetry,
+        );
+        if (events.length > 0) {
+          for (const ev of events) {
+            if (ev.type === 'pocket' && ev.ballId !== undefined && ev.ballId !== 0) {
+              const pocketedBall = this.balls.find((b) => b.id === ev.ballId);
+              if (pocketedBall) {
+                if (pocketedBall.pocketedBy === undefined) {
+                  pocketedBall.pocketedBy = this.currentTurn;
+                }
+                if (pocketedBall.pocketOrder === undefined) {
+                  this.pocketSequence += 1;
+                  pocketedBall.pocketOrder = this.pocketSequence;
+                }
+              }
+            }
+          }
+          this.sound.playEvents(events);
+          this.stage.handleShotEvents(events, this.balls);
+        }
+        this.accumulator -= FIXED_DT;
+      }
+
+      if (!areBallsMoving(this.balls)) {
+        this.accumulator = 0;
+        this.finishTurn();
+      }
+    }
+  }
+
+  private finishTurn(): void {
+    const outcome = evaluateTurn(
+      this.mode,
+      this.currentTurn,
+      this.players,
+      this.balls,
+      this.telemetry,
+      this.isBreakShot,
+    );
+
+    if (this.currentTurn === 0 && !outcome.foul) {
+      this.ballsPocketedByP1 += this.telemetry.pocketedBallIds.filter(
+        (id) => id !== 8,
+      ).length;
+    }
+
+    if (outcome.assignedGroup) {
+      const { player, group } = outcome.assignedGroup;
+      const other: PlayerIndex = player === 0 ? 1 : 0;
+      this.players[player].group = group;
+      this.players[other].group = group === 'solid' ? 'stripe' : 'solid';
+    }
+
+    if (this.isBreakShot) {
+      this.isBreakShot = false;
+    }
+
+    this.foul = outcome.foul;
+    this.message = outcome.message;
+
+    if (outcome.foul) {
+      this.sound.playFoul();
+      this.vibrate(45);
+    }
+
+    // Match ended
+    if (outcome.winner !== null) {
+      this.winner = outcome.winner;
+      this.winReason = outcome.winReason;
+      this.phase = 'game-over';
+      this.sound.playWin();
+      this.rewards = this.progress.recordMatch(
+        this.mode,
+        outcome.winner,
+        outcome.winReason ?? '',
+        this.shotsTaken,
+        this.ballsPocketedByP1,
+        this.mode === 'vs-ai' ? this.difficulty : undefined,
+      );
+      this.emitSnapshot();
+      return;
+    }
+
+    const prevTurn = this.currentTurn;
+    this.currentTurn = outcome.nextTurn;
+
+    if (this.mode !== 'practice' && this.currentTurn !== prevTurn) {
+      const nextP = this.players[this.currentTurn];
+      const subtitle = outcome.ballInHand
+        ? 'Bola en mano'
+        : nextP.group === 'solid'
+          ? 'Lisas (1–7)'
+          : nextP.group === 'stripe'
+            ? 'Rayadas (9–15)'
+            : 'Mesa abierta';
+      this.pushTurnBanner(this.currentTurn, subtitle);
+    }
+
+    // Respot cue ball if scratched
+    if (this.telemetry.cueBallPocketed) {
+      const cueBall = this.balls.find((b) => b.id === 0);
+      if (cueBall) {
+        cueBall.pocketed = false;
+        cueBall.pocketAnim = 0;
+        cueBall.vx = 0;
+        cueBall.vy = 0;
+        cueBall.x = TABLE_CONFIG.headSpot.x;
+        cueBall.y = TABLE_CONFIG.headSpot.y;
+      }
+    }
+
+    const nextPlayer = this.players[this.currentTurn];
+    if (nextPlayer.isAI) {
+      this.phase = 'ai-thinking';
+      if (outcome.ballInHand) {
+        this.placeCueBallForAI();
+      }
+      this.emitSnapshot();
+      this.aiTimer = window.setTimeout(() => {
+        this.executeAITurn();
+      }, 820);
+      return;
+    }
+
+    if (outcome.ballInHand) {
+      this.restrictToKitchen = false;
+      this.ghostCuePos = {
+        x: TABLE_CONFIG.headSpot.x,
+        y: TABLE_CONFIG.headSpot.y,
+      };
+      this.ghostCueValid = isPointInValidCueArea(
+        this.ghostCuePos.x,
+        this.ghostCuePos.y,
+        this.balls,
+        TABLE_CONFIG,
+        false,
+      );
+      this.phase = 'ball-in-hand';
+    } else {
+      this.ghostCuePos = null;
+      this.phase = 'aiming';
+    }
+
+    this.emitSnapshot();
+  }
+
+  private placeCueBallForAI(): void {
+    const cueBall = this.balls.find((b) => b.id === 0);
+    if (!cueBall) return;
+    const candidates: Vec2[] = [
+      { x: TABLE_CONFIG.headSpot.x, y: TABLE_CONFIG.headSpot.y },
+      { x: TABLE_CONFIG.playWidth * 0.35, y: TABLE_CONFIG.playHeight * 0.32 },
+      { x: TABLE_CONFIG.playWidth * 0.35, y: TABLE_CONFIG.playHeight * 0.68 },
+      { x: TABLE_CONFIG.playWidth * 0.5, y: TABLE_CONFIG.playHeight * 0.5 },
+    ];
+    for (const c of candidates) {
+      if (isPointInValidCueArea(c.x, c.y, this.balls, TABLE_CONFIG, false)) {
+        cueBall.x = c.x;
+        cueBall.y = c.y;
+        cueBall.pocketed = false;
+        cueBall.pocketAnim = 0;
+        return;
+      }
+    }
+  }
+
+  private executeAITurn(): void {
+    if (this.phase !== 'ai-thinking') return;
+    const aiPlayer = this.players[this.currentTurn];
+    const decision = chooseAIShot(
+      this.balls,
+      TABLE_CONFIG,
+      aiPlayer.group,
+      this.difficulty,
+      this.isBreakShot,
+    );
+
+    const cueBall = this.balls.find((b) => b.id === 0);
+    if (!cueBall || cueBall.pocketed) {
+      this.phase = 'aiming';
+      this.emitSnapshot();
+      return;
+    }
+
+    this.aimDir = decision.dir;
+    this.telemetry = createEmptyTelemetry();
+    const ev = applyCueShot(
+      cueBall,
+      decision.dir.x,
+      decision.dir.y,
+      decision.speed,
+      decision.spin,
+    );
+    this.sound.playEvents([ev]);
+    this.stage.handleShotEvents([ev], this.balls);
+    this.stage.triggerShotFollowThrough(
+      cueBall.x,
+      cueBall.y,
+      decision.dir,
+      clamp((decision.speed - MIN_SHOT_SPEED) / (MAX_SHOT_SPEED - MIN_SHOT_SPEED), 0, 1),
+    );
+    this.phase = 'simulating';
+    this.emitSnapshot();
+  }
+
+  private render(dt: number): void {
+    const cueBall = this.balls.find((b) => b.id === 0);
+    const activePlayer = this.players[this.currentTurn];
+    const highlightedGroup: 'solid' | 'stripe' | 'eight' | null =
+      this.phase === 'aiming' && this.mode !== 'practice'
+        ? isOnEightBall(this.balls, activePlayer.group)
+          ? 'eight'
+          : activePlayer.group
+        : null;
+
+    const aimGuide =
+      this.phase === 'aiming' && cueBall && !cueBall.pocketed
+        ? computeAimGuide(
+            cueBall,
+            this.aimDir.x,
+            this.aimDir.y,
+            this.balls,
+            TABLE_CONFIG,
+          )
+        : null;
+
+    this.stage.render({
+      dt,
+      table: TABLE_CONFIG,
+      balls: this.balls,
+      players: this.players,
+      isPractice: this.mode === 'practice',
+      theme: this.progress.getSelectedTheme(),
+      cueSkin: this.progress.getSelectedCue(),
+      aimGuideMode: this.progress.getSettings().aimGuideMode,
+      aimDir: this.aimDir,
+      aimGuide,
+      power: this.power,
+      showCue: this.phase === 'aiming',
+      showGuide: this.phase === 'aiming',
+      ballInHand: this.phase === 'ball-in-hand',
+      restrictToKitchen: this.restrictToKitchen,
+      ghostCuePos: this.ghostCuePos,
+      ghostCueValid: this.ghostCueValid,
+      highlightedGroup,
+    });
+  }
+
+  private vibrate(ms: number): void {
+    if (!this.progress.getSettings().haptics) return;
+    try {
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate(ms);
+      }
+    } catch {
+      // Ignore unsupported devices
+    }
+  }
+
+  private pushTurnBanner(playerIdx: PlayerIndex, subtitle: string): void {
+    const p = this.players[playerIdx];
+    this.turnBannerSeq += 1;
+    this.turnBanner = {
+      seq: this.turnBannerSeq,
+      title: `Turno de ${p.name}`,
+      subtitle,
+      variant: p.isAI ? 'ai' : playerIdx === 0 ? 'p0' : 'p1',
+    };
+  }
+
+  private emitSnapshot(): void {
+    this.onSnapshot({
+      phase: this.phase,
+      mode: this.mode,
+      difficulty: this.difficulty,
+      players: [
+        { ...this.players[0] },
+        { ...this.players[1] },
+      ],
+      currentTurn: this.currentTurn,
+      balls: this.balls,
+      power: this.power,
+      spin: { ...this.spin },
+      message: this.message,
+      foul: this.foul,
+      winner: this.winner,
+      winReason: this.winReason,
+      rewards: this.rewards,
+      muted: this.sound.isMuted(),
+      isBreakShot: this.isBreakShot,
+      turnBanner: this.turnBanner,
+    });
+  }
+}
+
+export { getBallGroup };

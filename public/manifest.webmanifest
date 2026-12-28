@@ -1,0 +1,10 @@
+{
+  "name": "Poolsito",
+  "short_name": "Poolsito",
+  "description": "Juego clásico de billar Bola 8 en 2D para Web y Android.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0e1713",
+  "theme_color": "#14532d"
+}

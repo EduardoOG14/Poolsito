@@ -1,0 +1,216 @@
+export type BallGroup = 'solid' | 'stripe';
+export type GameMode = 'vs-ai' | 'local' | 'practice';
+export type AIDifficulty = 'easy' | 'medium' | 'hard';
+export type PlayerIndex = 0 | 1;
+
+export type GamePhase =
+  | 'menu'
+  | 'aiming'
+  | 'ball-in-hand'
+  | 'simulating'
+  | 'ai-thinking'
+  | 'game-over';
+
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+export interface Ball {
+  id: number; // 0 = cue ball, 1..7 = solids, 8 = eight ball, 9..15 = stripes
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** Top/back spin along shot direction (-1..1 scale, decaying over time) */
+  spinY: number;
+  /** Left/right English spin (-1..1 scale, affects cushion rebound) */
+  spinX: number;
+  radius: number;
+  pocketed: boolean;
+  /** Pocket drop progress (0..1) purely for smooth fall-in animation */
+  pocketAnim: number;
+  pocketTarget?: Vec2;
+  pocketStartPos?: Vec2;
+  pocketEntryVel?: Vec2;
+  pocketId?: number;
+  pocketedBy?: PlayerIndex;
+  /** Strictly increasing sequence number marking the exact order pocketed */
+  pocketOrder?: number;
+  color: string;
+  isStripe: boolean;
+  /** 3D unit quaternion [w, x, y, z] for realistic rolling & spin animation */
+  quat: [number, number, number, number];
+}
+
+export interface Pocket {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  /** Slightly larger visual opening radius for the dark hole mask */
+  visualRadius: number;
+  kind: 'corner' | 'side';
+}
+
+export interface CushionSegment {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+  /** Outward-facing normal pointing into the playing surface (optional hint) */
+  kind: 'rail' | 'jaw';
+}
+
+export interface CushionRailPoly {
+  /** Closed polygon vertices for rendering beveled cushions exact to physics */
+  points: Vec2[];
+  /** Edge facing the playing surface (drawn with brighter bevel highlight) */
+  facingStart: Vec2;
+  facingEnd: Vec2;
+}
+
+export interface TableConfig {
+  /** Logical playing surface width (inside the cushions) */
+  playWidth: number;
+  /** Logical playing surface height (inside the cushions) */
+  playHeight: number;
+  /** Outer wooden rail thickness */
+  railWidth: number;
+  /** Standard ball radius */
+  ballRadius: number;
+  /** X position of the head string line (for break placement) */
+  headStringX: number;
+  /** Foot spot where the apex ball of the rack is placed */
+  footSpot: Vec2;
+  /** Head spot where the cue ball starts */
+  headSpot: Vec2;
+  pockets: Pocket[];
+  cushions: CushionSegment[];
+  railPolys: CushionRailPoly[];
+}
+
+export interface SpinInput {
+  /** Horizontal English (-1 = left, +1 = right) */
+  x: number;
+  /** Vertical Follow/Draw (-1 = draw/backspin, +1 = follow/topspin) */
+  y: number;
+}
+
+export interface ShotEvent {
+  type: 'ball-ball' | 'cushion' | 'pocket' | 'cue';
+  intensity: number; // 0..1
+  x?: number;
+  y?: number;
+  ballId?: number;
+  otherBallId?: number;
+  pocketId?: number;
+}
+
+export interface ShotTelemetry {
+  firstContactBallId: number | null;
+  pocketedBallIds: number[];
+  cushionContactAfterFirstHit: boolean;
+  anyCushionHit: boolean;
+  cueBallPocketed: boolean;
+}
+
+export interface PlayerState {
+  name: string;
+  group: BallGroup | null;
+  isAI: boolean;
+}
+
+export interface TurnOutcome {
+  nextTurn: PlayerIndex;
+  ballInHand: boolean;
+  foul: boolean;
+  foulReason: string | null;
+  winner: PlayerIndex | null;
+  winReason: string | null;
+  assignedGroup?: {
+    player: PlayerIndex;
+    group: BallGroup;
+  };
+  scoredOwnBall: boolean;
+  message: string;
+}
+
+export interface AimGuide {
+  hitPoint: Vec2 | null;
+  ghostCenter: Vec2 | null;
+  targetBallId: number | null;
+  objectDir: Vec2 | null;
+  cueDeflectDir: Vec2 | null;
+  rayEnd: Vec2;
+}
+
+export interface MatchResult {
+  mode: GameMode;
+  difficulty?: AIDifficulty;
+  winner: PlayerIndex;
+  winReason: string;
+  shotsTaken: number;
+  ballsPocketed: number;
+  timestamp: number;
+}
+
+export type CueSkinId = 'classic-maple' | 'club-teal' | 'obsidian-gold';
+export type AimGuideMode = 'full' | 'short' | 'off';
+
+export interface CueSkin {
+  id: CueSkinId;
+  name: string;
+  shaftColor: string;
+  buttColor: string;
+  wrapColor: string;
+  collarColor: string;
+  tipColor: string;
+  cost: number;
+}
+
+export interface GameSettings {
+  muted: boolean;
+  haptics: boolean;
+  aimGuideMode: AimGuideMode;
+}
+
+export interface ProgressData {
+  version: number;
+  playerName: string;
+  xp: number;
+  level: number;
+  coins: number;
+  wins: number;
+  losses: number;
+  currentStreak: number;
+  bestStreak: number;
+  ballsPocketed: number;
+  matchesPlayed: number;
+  selectedFelt: FeltThemeId;
+  unlockedFelts: FeltThemeId[];
+  selectedCue: CueSkinId;
+  unlockedCues: CueSkinId[];
+  settings: GameSettings;
+  history: MatchResult[];
+  updatedAt: number;
+}
+
+export type FeltThemeId = 'classic-green' | 'tournament-blue' | 'burgundy-red';
+
+export interface FeltTheme {
+  id: FeltThemeId;
+  name: string;
+  feltMain: string;
+  feltLight: string;
+  feltDark: string;
+  railWood: string;
+  railWoodHighlight: string;
+  railBorder: string;
+  trimAccent: string;
+  cushionMain: string;
+  cushionBevel: string;
+  pocketMetal: string;
+  lampTint: string;
+  cost: number;
+}

@@ -1,0 +1,308 @@
+import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import type { Ball, TableConfig } from '../core/types.ts';
+
+function quatRotateVec(
+  q: [number, number, number, number],
+  vx: number,
+  vy: number,
+  vz: number,
+): [number, number, number] {
+  const [w, x, y, z] = q;
+  const tx = 2 * (y * vz - z * vy);
+  const ty = 2 * (z * vx - x * vz);
+  const tz = 2 * (x * vy - y * vx);
+  return [
+    vx + w * tx + (y * tz - z * ty),
+    vy + w * ty + (z * tx - x * tz),
+    vz + w * tz + (x * ty - y * tx),
+  ];
+}
+
+function hexToNumber(hex: string): number {
+  return parseInt(hex.replace('#', ''), 16);
+}
+
+/**
+ * Stylized 2.5D visual representation of a single billiard ball in PixiJS v8.
+ * Combines:
+ * - Dynamic overhead contact shadow (shifts subtly away from table center)
+ * - Vibrant sphere base + exact quaternion-rotated 3D stripe caps / Pro-Cup dots
+ * - Crisp foreshortened number badge (two opposite poles for instant readability)
+ * - Shared glossy specular overlay Sprite (1 GPU texture reused by all 16 balls)
+ * - Smooth pocket drop animation (scale + tint darken into pocket shadow)
+ */
+export class BallVisual {
+  public readonly shadow: Sprite;
+  public readonly container = new Container();
+
+  private readonly halo = new Graphics();
+  private readonly body = new Graphics();
+  private readonly maskGfx = new Graphics();
+  private readonly badgeA = new Container();
+  private readonly badgeB = new Container();
+  private readonly badgeCircleA = new Graphics();
+  private readonly badgeCircleB = new Graphics();
+  private readonly badgeTextA: Text;
+  private readonly badgeTextB: Text;
+  private readonly overlay: Sprite;
+  private readonly ballId: number;
+  private readonly colorHex: number;
+  private readonly isStripe: boolean;
+  private readonly radius: number;
+
+  constructor(
+    ball: Ball,
+    overlayTex: Texture,
+    shadowTex: Texture,
+  ) {
+    this.ballId = ball.id;
+    this.colorHex = hexToNumber(ball.color);
+    this.isStripe = ball.isStripe;
+    this.radius = ball.radius;
+
+    this.shadow = new Sprite(shadowTex);
+    this.shadow.anchor.set(0.5);
+    this.shadow.width = ball.radius * 2.55;
+    this.shadow.height = ball.radius * 2.55;
+
+    // Turn target halo ring
+    this.halo.circle(0, 0, ball.radius + 4.2);
+    this.halo.stroke({ color: 0xfde047, width: 2.4, alpha: 0.85 });
+    this.halo.visible = false;
+
+    // Mask keeps rotating stripes/badges strictly inside the sphere outline
+    this.maskGfx.circle(0, 0, ball.radius);
+    this.maskGfx.fill(0xffffff);
+
+    const maskedLayer = new Container();
+    maskedLayer.mask = this.maskGfx;
+    maskedLayer.addChild(this.body);
+
+    if (ball.id !== 0) {
+      const fontSize = Math.max(8, Math.round(ball.radius * 0.72));
+      const badgeR = ball.radius * 0.45;
+      this.badgeCircleA.circle(0, 0, badgeR).fill(0xf8fafc);
+      this.badgeCircleB.circle(0, 0, badgeR).fill(0xf8fafc);
+
+      this.badgeTextA = new Text({
+        text: String(ball.id),
+        style: {
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          fontSize,
+          fontWeight: '800',
+          fill: '#111827',
+        },
+      });
+      this.badgeTextA.anchor.set(0.5);
+      this.badgeA.addChild(this.badgeCircleA, this.badgeTextA);
+
+      this.badgeTextB = new Text({
+        text: String(ball.id),
+        style: {
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          fontSize,
+          fontWeight: '800',
+          fill: '#111827',
+        },
+      });
+      this.badgeTextB.anchor.set(0.5);
+      this.badgeB.addChild(this.badgeCircleB, this.badgeTextB);
+
+      maskedLayer.addChild(this.badgeA, this.badgeB);
+    } else {
+      this.badgeTextA = new Text({ text: '' });
+      this.badgeTextB = new Text({ text: '' });
+    }
+
+    this.overlay = new Sprite(overlayTex);
+    this.overlay.anchor.set(0.5);
+    this.overlay.width = ball.radius * 2;
+    this.overlay.height = ball.radius * 2;
+
+    const outline = new Graphics();
+    outline.circle(0, 0, ball.radius);
+    outline.stroke({ color: 0x05080c, width: 1.15, alpha: 0.55 });
+
+    this.container.addChild(this.halo, this.maskGfx, maskedLayer, this.overlay, outline);
+  }
+
+  public sync(ball: Ball, table: TableConfig, highlighted: boolean): void {
+    const visible = !ball.pocketed || ball.pocketAnim < 1;
+    this.container.visible = visible;
+    this.shadow.visible = visible && !ball.pocketed;
+    if (!visible) return;
+
+    this.container.position.set(ball.x, ball.y);
+
+    // Overhead lamp centered on table -> contact shadow offsets radially outward
+    const dx = (ball.x - table.playWidth * 0.5) / (table.playWidth * 0.5);
+    const dy = (ball.y - table.playHeight * 0.5) / (table.playHeight * 0.5);
+    this.shadow.position.set(ball.x + 2.4 + dx * 3.8, ball.y + 3.6 + dy * 3.8);
+
+    // Realistic 2.5D pocket drop: shifts slightly downward (+Y) with gravity while shrinking
+    // below the raised leather lip and darkening into the cylindrical pocket floor!
+    if (ball.pocketed) {
+      const t = ball.pocketAnim;
+      const dropEase = t * t;
+      const scale = Math.max(0.46, 1 - dropEase * 0.52);
+      this.container.position.set(ball.x, ball.y + dropEase * 6.5);
+      this.container.scale.set(scale);
+      this.container.alpha = t < 0.72 ? 1 : Math.max(0, 1 - (t - 0.72) / 0.28);
+      const shade = Math.round(255 * Math.max(0.14, 1 - dropEase * 0.90));
+      this.container.tint = (shade << 16) | (shade << 8) | shade;
+      this.halo.visible = false;
+    } else {
+      this.container.scale.set(1);
+      this.container.alpha = 1;
+      this.container.tint = 0xffffff;
+      this.halo.visible = highlighted;
+    }
+
+    this.drawSurface(ball);
+  }
+
+  private drawSurface(ball: Ball): void {
+    const r = this.radius;
+    const g = this.body;
+    g.clear();
+
+    // Base sphere color
+    g.circle(0, 0, r + 1);
+    g.fill(this.colorHex);
+
+    if (this.ballId === 0) {
+      // Aramith "Pro-Cup" training dots on ±X, ±Y, ±Z axes to show cue ball spin vividly
+      const axes: Array<[number, number, number]> = [
+        [1, 0, 0],
+        [-1, 0, 0],
+        [0, 1, 0],
+        [0, -1, 0],
+        [0, 0, 1],
+        [0, 0, -1],
+      ];
+      for (const [ax, ay, az] of axes) {
+        const [px, py, pz] = quatRotateVec(ball.quat, ax, ay, az);
+        if (pz <= 0.06) continue;
+        const dotR = r * 0.17;
+        g.ellipse(
+          px * r,
+          py * r,
+          dotR * (0.45 + 0.55 * pz),
+          dotR * (0.45 + 0.55 * pz),
+        );
+        g.fill({ color: 0xef233c, alpha: Math.min(0.92, 0.35 + pz * 0.6) });
+      }
+      return;
+    }
+
+    // Striped balls: draw two crisp white spherical polar caps leaving a rotating colored stripe
+    if (this.isStripe) {
+      const [nx, ny, nz] = quatRotateVec(ball.quat, 0, 1, 0);
+      const capCos = 0.56;
+      this.drawSphericalCap(g, r, nx, ny, nz, capCos);
+      this.drawSphericalCap(g, r, -nx, -ny, -nz, capCos);
+    }
+
+    // Project both opposite number badges (+Z and -Z poles)
+    const [px, py, pz] = quatRotateVec(ball.quat, 0, 0, 1);
+    const [ux, uy] = quatRotateVec(ball.quat, 1, 0, 0);
+    this.updateBadge(this.badgeA, px, py, pz, ux, uy, r);
+    this.updateBadge(this.badgeB, -px, -py, -pz, -ux, -uy, r);
+  }
+
+  private updateBadge(
+    badge: Container,
+    px: number,
+    py: number,
+    pz: number,
+    ux: number,
+    uy: number,
+    r: number,
+  ): void {
+    if (pz <= 0.08) {
+      badge.visible = false;
+      return;
+    }
+    badge.visible = true;
+    badge.position.set(px * r, py * r);
+    badge.rotation = Math.atan2(uy, ux);
+    // Perspective foreshortening proportional to hemisphere depth
+    const squash = 0.32 + pz * 0.68;
+    badge.scale.set(squash, squash);
+    badge.alpha = Math.min(1, 0.3 + pz * 0.85);
+  }
+
+  private drawSphericalCap(
+    g: Graphics,
+    r: number,
+    nx: number,
+    ny: number,
+    nz: number,
+    capCos: number,
+  ): void {
+    const sinT = Math.hypot(nx, ny);
+    const cosT = nz;
+    const rc = Math.sqrt(Math.max(0, 1 - capCos * capCos));
+
+    if (capCos * cosT + rc * sinT <= 0) return;
+
+    const rot = sinT > 1e-4 ? Math.atan2(ny, nx) - Math.PI * 0.5 : 0;
+    const cosR = Math.cos(rot);
+    const sinR = Math.sin(rot);
+    const toWorld = (lx: number, ly: number): [number, number] => [
+      lx * cosR - ly * sinR,
+      lx * sinR + ly * cosR,
+    ];
+
+    // Full visible cap ellipse
+    if (capCos * cosT - rc * sinT >= 0 || sinT < 1e-4) {
+      const steps = 18;
+      const cy = capCos * sinT * r;
+      const rx = rc * r;
+      const ry = rx * Math.abs(cosT);
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const [wx, wy] = toWorld(Math.cos(a) * rx, cy + Math.sin(a) * ry);
+        if (i === 0) g.moveTo(wx, wy);
+        else g.lineTo(wx, wy);
+      }
+      g.closePath();
+      g.fill(0xf8fafc);
+      return;
+    }
+
+    // Cap crosses the silhouette circle: trace front rim + outer circle arc
+    const sRatio = Math.max(-1, Math.min(1, (capCos * cosT) / (rc * sinT)));
+    const phi1 = Math.asin(sRatio);
+    const phi2 = Math.PI - phi1;
+    const steps = 16;
+
+    for (let i = 0; i <= steps; i++) {
+      const phi = phi2 + (phi1 + Math.PI * 2 - phi2) * (i / steps);
+      const lx = rc * Math.cos(phi) * r;
+      const ly = (capCos * sinT + rc * cosT * Math.sin(phi)) * r;
+      const [wx, wy] = toWorld(lx, ly);
+      if (i === 0) g.moveTo(wx, wy);
+      else g.lineTo(wx, wy);
+    }
+
+    const ix1 = rc * Math.cos(phi1) * r;
+    const ix2 = rc * Math.cos(phi2) * r;
+    const iy = (capCos / sinT) * r;
+    const ang1 = Math.atan2(iy, ix1);
+    const ang2 = Math.atan2(iy, ix2);
+    const arcSteps = 10;
+    for (let i = 1; i <= arcSteps; i++) {
+      const a = ang1 + (ang2 - ang1) * (i / arcSteps);
+      const [wx, wy] = toWorld(Math.cos(a) * (r + 1.2), Math.sin(a) * (r + 1.2));
+      g.lineTo(wx, wy);
+    }
+    g.closePath();
+    g.fill(0xf8fafc);
+  }
+
+  public destroy(): void {
+    this.shadow.destroy();
+    this.container.destroy({ children: true });
+  }
+}
