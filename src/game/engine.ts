@@ -59,6 +59,7 @@ export interface GameSnapshot {
   muted: boolean;
   isBreakShot: boolean;
   turnBanner: TurnBanner | null;
+  canResume: boolean;
 }
 
 export class PoolGameEngine {
@@ -97,6 +98,8 @@ export class PoolGameEngine {
   private pocketSequence = 0;
   private turnBannerSeq = 0;
   private turnBanner: TurnBanner | null = null;
+  private hasActiveMatch = false;
+  private suspendedPhase: Exclude<GamePhase, 'menu' | 'game-over'> | null = null;
 
   // Animation loop state
   private rafId: number | null = null;
@@ -214,6 +217,8 @@ export class PoolGameEngine {
     this.shotsTaken = 0;
     this.ballsPocketedByP1 = 0;
     this.pocketSequence = 0;
+    this.hasActiveMatch = true;
+    this.suspendedPhase = null;
     this.phase = 'aiming';
     this.message =
       mode === 'practice'
@@ -238,11 +243,34 @@ export class PoolGameEngine {
       clearTimeout(this.aiTimer);
       this.aiTimer = null;
     }
+    if (this.phase !== 'menu' && this.phase !== 'game-over') {
+      this.hasActiveMatch = true;
+      this.suspendedPhase = this.phase;
+    }
     this.phase = 'menu';
     this.turnBanner = null;
     this.cancelCharge();
-    this.ghostCuePos = null;
     this.emitSnapshot();
+  }
+
+  public resumeMatch(): void {
+    if (!this.hasActiveMatch || this.phase !== 'menu') return;
+    const targetPhase = this.suspendedPhase ?? 'aiming';
+    this.suspendedPhase = null;
+    this.phase = targetPhase;
+    this.cancelCharge();
+
+    if (targetPhase === 'ai-thinking') {
+      this.aiTimer = window.setTimeout(() => {
+        this.executeAITurn();
+      }, 650);
+    }
+
+    this.sound.unlock();
+    this.emitSnapshot();
+    requestAnimationFrame(() => {
+      if (!this.destroyed) this.stage.resize();
+    });
   }
 
   public setSpin(spin: SpinInput): void {
@@ -695,6 +723,8 @@ export class PoolGameEngine {
     if (outcome.winner !== null) {
       this.winner = outcome.winner;
       this.winReason = outcome.winReason;
+      this.hasActiveMatch = false;
+      this.suspendedPhase = null;
       this.phase = 'game-over';
       this.sound.playWin();
       this.rewards = this.progress.recordMatch(
@@ -917,6 +947,7 @@ export class PoolGameEngine {
       muted: this.sound.isMuted(),
       isBreakShot: this.isBreakShot,
       turnBanner: this.turnBanner,
+      canResume: this.hasActiveMatch,
     });
   }
 }

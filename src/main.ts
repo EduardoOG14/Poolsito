@@ -169,9 +169,13 @@ app.innerHTML = `
         <!-- VIEW: HOME -->
         <div class="menu-view" id="view-home">
           <div class="home-menu-grid">
+            <button class="primary-btn home-btn-resume hidden" id="nav-resume">
+              <svg class="btn-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg>
+              <span>REANUDAR</span>
+            </button>
             <button class="primary-btn home-btn-play" id="nav-play">
               <svg class="btn-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg>
-              <span>JUGAR</span>
+              <span id="nav-play-label">JUGAR</span>
             </button>
             <div class="home-secondary-row">
               <button class="menu-tile-btn" id="nav-shop">
@@ -596,8 +600,13 @@ function setShopTab(tab: ShopTab): void {
   shopPanelTables.classList.toggle('hidden', isCues);
 }
 
+const navResumeBtn = document.getElementById('nav-resume') as HTMLButtonElement;
+const navPlayBtn = document.getElementById('nav-play') as HTMLButtonElement;
+const navPlayLabel = document.getElementById('nav-play-label') as HTMLElement;
+
 // Navigation wiring
-document.getElementById('nav-play')?.addEventListener('click', () => showMenuView('play'));
+navResumeBtn.addEventListener('click', () => engine.resumeMatch());
+navPlayBtn.addEventListener('click', () => showMenuView('play'));
 document.getElementById('nav-shop')?.addEventListener('click', () => {
   setShopTab(currentShopTab);
   showMenuView('shop');
@@ -921,6 +930,9 @@ function renderHUD(snap: GameSnapshot): void {
   }
 
   if (snap.phase === 'menu') {
+    navResumeBtn.classList.toggle('hidden', !snap.canResume);
+    navPlayBtn.classList.toggle('secondary-mode', snap.canResume);
+    navPlayLabel.textContent = snap.canResume ? 'NUEVA PARTIDA' : 'JUGAR';
     renderMenuData();
   }
 
