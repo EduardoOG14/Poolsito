@@ -448,7 +448,7 @@ export class PoolGameEngine {
       const perp = Math.abs(vx * -this.aimDir.y + vy * this.aimDir.x);
 
       // Grabbing near the cue stick pivots it smoothly WITHOUT flipping aim 180°
-      if (proj < -4 && perp < 60 && dist <= 320) {
+      if (proj < -4 && perp < 60 && dist <= 440) {
         this.touchAimMode = 'cue';
         this.touchRefAngle = Math.atan2(cueBall.y - p.y, cueBall.x - p.x);
         this.touchStartAimAngle = Math.atan2(this.aimDir.y, this.aimDir.x);

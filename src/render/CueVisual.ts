@@ -312,61 +312,61 @@ export class CueVisual {
   }
 
   private drawCueGeometry(skin: CueSkin): void {
-    const stickLen = 265;
+    const stickLen = 385;
 
     // Shadow silhouette
     this.cueShadow.moveTo(0, -2.6);
-    this.cueShadow.lineTo(stickLen + 6, -6.2);
-    this.cueShadow.lineTo(stickLen + 6, 6.2);
+    this.cueShadow.lineTo(stickLen + 7, -6.6);
+    this.cueShadow.lineTo(stickLen + 7, 6.6);
     this.cueShadow.lineTo(0, 2.6);
     this.cueShadow.closePath();
     this.cueShadow.fill(0x000000);
 
     // Chalk tip
-    this.cueBody.roundRect(0, -2.6, 5.5, 5.2, 1.5).fill(hexNum(skin.tipColor));
+    this.cueBody.roundRect(0, -2.6, 6, 5.2, 1.5).fill(hexNum(skin.tipColor));
 
     // White ferrule
-    this.cueBody.rect(5.5, -2.7, 7.5, 5.4).fill(0xf8fafc);
+    this.cueBody.rect(6, -2.7, 9, 5.4).fill(0xf8fafc);
 
     // Shaft
-    this.cueBody.moveTo(13, -2.7);
-    this.cueBody.lineTo(155, -4.4);
-    this.cueBody.lineTo(155, 4.4);
-    this.cueBody.lineTo(13, 2.7);
+    this.cueBody.moveTo(15, -2.7);
+    this.cueBody.lineTo(225, -4.6);
+    this.cueBody.lineTo(225, 4.6);
+    this.cueBody.lineTo(15, 2.7);
     this.cueBody.closePath();
     this.cueBody.fill(hexNum(skin.shaftColor));
 
     // Joint collar
-    this.cueBody.rect(155, -4.5, 8, 9).fill(hexNum(skin.collarColor));
+    this.cueBody.rect(225, -4.7, 10, 9.4).fill(hexNum(skin.collarColor));
 
     // Grip butt
-    this.cueBody.moveTo(163, -4.5);
-    this.cueBody.lineTo(stickLen, -6.2);
-    this.cueBody.lineTo(stickLen, 6.2);
-    this.cueBody.lineTo(163, 4.5);
+    this.cueBody.moveTo(235, -4.7);
+    this.cueBody.lineTo(stickLen, -6.6);
+    this.cueBody.lineTo(stickLen, 6.6);
+    this.cueBody.lineTo(235, 4.7);
     this.cueBody.closePath();
     this.cueBody.fill(hexNum(skin.buttColor));
 
     // Wrap band accent
-    this.cueBody.moveTo(186, -4.8);
-    this.cueBody.lineTo(228, -5.5);
-    this.cueBody.lineTo(228, 5.5);
-    this.cueBody.lineTo(186, 4.8);
+    this.cueBody.moveTo(268, -5.1);
+    this.cueBody.lineTo(330, -5.9);
+    this.cueBody.lineTo(330, 5.9);
+    this.cueBody.lineTo(268, 5.1);
     this.cueBody.closePath();
     this.cueBody.fill(hexNum(skin.wrapColor));
 
     // Butt cap
-    this.cueBody.roundRect(stickLen, -6.2, 6, 12.4, 2).fill(0xe2e8f0);
+    this.cueBody.roundRect(stickLen, -6.6, 7, 13.2, 2).fill(0xe2e8f0);
 
     // Top specular stripe along shaft for crisp arcade-premium look
-    this.cueBody.moveTo(13, -1.6);
-    this.cueBody.lineTo(stickLen, -3.5);
+    this.cueBody.moveTo(15, -1.6);
+    this.cueBody.lineTo(stickLen, -3.8);
     this.cueBody.stroke({ color: 0xffffff, width: 1.1, alpha: 0.36 });
 
     // Clean outline
     this.cueBody.moveTo(0, -2.6);
-    this.cueBody.lineTo(stickLen + 6, -6.2);
-    this.cueBody.lineTo(stickLen + 6, 6.2);
+    this.cueBody.lineTo(stickLen + 7, -6.6);
+    this.cueBody.lineTo(stickLen + 7, 6.6);
     this.cueBody.lineTo(0, 2.6);
     this.cueBody.closePath();
     this.cueBody.stroke({ color: 0x05080c, width: 1.0, alpha: 0.5 });
