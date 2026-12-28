@@ -107,10 +107,17 @@ export function createTableSurfaceTexture(
     ctx.translate(p.x, p.y);
     const collarR = p.visualRadius + 6.5;
     const collarGrad = ctx.createLinearGradient(-collarR, -collarR, collarR, collarR);
-    collarGrad.addColorStop(0, '#fff3c4');
-    collarGrad.addColorStop(0.35, theme.pocketMetal);
-    collarGrad.addColorStop(0.75, '#4a3518');
-    collarGrad.addColorStop(1, '#1c140d');
+    if (theme.wearStyle === 'ruined') {
+      collarGrad.addColorStop(0, '#8d6c4d');
+      collarGrad.addColorStop(0.35, theme.pocketMetal);
+      collarGrad.addColorStop(0.75, '#3b2416');
+      collarGrad.addColorStop(1, '#140c08');
+    } else {
+      collarGrad.addColorStop(0, '#fff3c4');
+      collarGrad.addColorStop(0.35, theme.pocketMetal);
+      collarGrad.addColorStop(0.75, '#4a3518');
+      collarGrad.addColorStop(1, '#1c140d');
+    }
     ctx.fillStyle = collarGrad;
     ctx.beginPath();
     ctx.arc(0, 0, collarR, 0, Math.PI * 2);
@@ -463,10 +470,17 @@ export function createPocketRimOverlayTexture(
     // Outer brass collar arc (ring carved with even-odd so the center stays open!)
     const collarR = p.visualRadius + 6.5;
     const collarGrad = ctx.createLinearGradient(-collarR, -collarR, collarR, collarR);
-    collarGrad.addColorStop(0, '#fff3c4');
-    collarGrad.addColorStop(0.35, theme.pocketMetal);
-    collarGrad.addColorStop(0.75, '#4a3518');
-    collarGrad.addColorStop(1, '#1c140d');
+    if (theme.wearStyle === 'ruined') {
+      collarGrad.addColorStop(0, '#8f6b49');
+      collarGrad.addColorStop(0.32, theme.pocketMetal);
+      collarGrad.addColorStop(0.72, '#3d2515');
+      collarGrad.addColorStop(1, '#150d08');
+    } else {
+      collarGrad.addColorStop(0, '#fff3c4');
+      collarGrad.addColorStop(0.35, theme.pocketMetal);
+      collarGrad.addColorStop(0.75, '#4a3518');
+      collarGrad.addColorStop(1, '#1c140d');
+    }
 
     ctx.beginPath();
     ctx.arc(0, 0, collarR, 0, Math.PI * 2);
@@ -498,18 +512,33 @@ export function createPocketRimOverlayTexture(
     ctx.fill();
 
     // Raised 2.5D top rim highlight (north lip catches overhead lamp)
-    ctx.strokeStyle = 'rgba(255, 244, 214, 0.36)';
+    ctx.strokeStyle =
+      theme.wearStyle === 'ruined'
+        ? 'rgba(196, 148, 102, 0.22)'
+        : 'rgba(255, 244, 214, 0.36)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(0, 0, p.visualRadius + 4.8, Math.PI * 1.15, Math.PI * 1.85);
     ctx.stroke();
 
     // Subtle specular glint on lower-right outer bevel
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.strokeStyle =
+      theme.wearStyle === 'ruined'
+        ? 'rgba(160, 106, 62, 0.14)'
+        : 'rgba(255, 255, 255, 0.24)';
     ctx.lineWidth = 1.3;
     ctx.beginPath();
     ctx.arc(0, 0, p.visualRadius + 4.4, Math.PI * 0.14, Math.PI * 0.56);
     ctx.stroke();
+
+    // Corroded rust spots on ruined pocket metal rims
+    if (theme.wearStyle === 'ruined') {
+      ctx.fillStyle = 'rgba(112, 46, 18, 0.52)';
+      ctx.beginPath();
+      ctx.arc(-p.visualRadius * 0.65, -p.visualRadius * 0.85, 3.8, 0, Math.PI * 2);
+      ctx.arc(p.visualRadius * 0.82, p.visualRadius * 0.58, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
   }
@@ -685,15 +714,15 @@ function drawFeltAtmosphere(
   }
 
   if (style === 'worn' || style === 'ruined') {
-    // Faded worn chalk smudges & scuff patches
-    for (let i = 0; i < (style === 'ruined' ? 14 : 6); i++) {
+    // Faded worn chalk smudges, scuff patches & damp shadows
+    for (let i = 0; i < (style === 'ruined' ? 18 : 7); i++) {
       const cx = 60 + rand() * (w - 120);
       const cy = 40 + rand() * (h - 80);
-      const rad = 18 + rand() * (style === 'ruined' ? 42 : 24);
+      const rad = 20 + rand() * (style === 'ruined' ? 46 : 26);
       const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad);
       g.addColorStop(
         0,
-        i % 3 === 0 ? 'rgba(95, 130, 145, 0.14)' : 'rgba(28, 22, 14, 0.22)',
+        i % 3 === 0 ? 'rgba(98, 130, 138, 0.11)' : 'rgba(26, 20, 12, 0.20)',
       );
       g.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = g;
@@ -702,138 +731,279 @@ function drawFeltAtmosphere(
       ctx.fill();
     }
 
-    // Spilled beer ring stains (classic dive bar authenticity!)
+    // Organic dried beer-glass ring stains (feathered amber rings, never flat circles)
     const stains =
       style === 'ruined'
         ? [
-            { x: 165, y: 112, r: 22 },
-            { x: 585, y: 365, r: 26 },
-            { x: 342, y: 292, r: 19 },
+            { x: 162, y: 112, r: 22, seed: 1.3 },
+            { x: 585, y: 368, r: 25, seed: 2.7 },
+            { x: 342, y: 304, r: 19, seed: 4.1 },
+            { x: 540, y: 88, r: 21, seed: 5.2 },
           ]
-        : [{ x: 190, y: 350, r: 20 }];
+        : [{ x: 190, y: 350, r: 20, seed: 1.9 }];
+
     for (const s of stains) {
       ctx.save();
-      ctx.fillStyle = 'rgba(42, 26, 10, 0.22)';
+      ctx.translate(s.x, s.y);
+
+      // Soft damp halo around the mug footprint
+      const puddle = ctx.createRadialGradient(0, 0, s.r * 0.25, 0, 0, s.r * 1.28);
+      puddle.addColorStop(0, 'rgba(66, 40, 14, 0.08)');
+      puddle.addColorStop(0.68, 'rgba(54, 30, 10, 0.17)');
+      puddle.addColorStop(0.86, 'rgba(34, 18, 6, 0.22)');
+      puddle.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = puddle;
       ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.arc(0, 0, s.r * 1.28, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(32, 18, 6, 0.42)';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.stroke();
+
+      // Irregular double-edged dried meniscus ring
+      for (const pass of [
+        { alpha: 0.22, width: 3.6, offset: 0, color: '58, 32, 10' },
+        { alpha: 0.28, width: 1.6, offset: 0.6, color: '34, 18, 6' },
+      ]) {
+        ctx.strokeStyle = `rgba(${pass.color}, ${pass.alpha})`;
+        ctx.lineWidth = pass.width;
+        ctx.beginPath();
+        const segs = 28;
+        for (let i = 0; i <= segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          const wob =
+            Math.sin(a * 3 + s.seed) * 1.1 +
+            Math.cos(a * 7 - s.seed * 1.7) * 0.7;
+          const rr = s.r + pass.offset + wob;
+          const px = Math.cos(a) * rr;
+          const py = Math.sin(a) * rr;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+
+      // Tiny dried beer splatter droplets nearby
+      ctx.fillStyle = 'rgba(42, 24, 8, 0.24)';
+      for (let d = 0; d < 3; d++) {
+        const da = s.seed + d * 2.1;
+        const dr = s.r + 4 + (d % 2) * 5;
+        ctx.beginPath();
+        ctx.arc(Math.cos(da) * dr, Math.sin(da) * dr, 1.3 + (d % 2) * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
   }
 
   if (style !== 'ruined') return;
 
-  // === RUINED DIVE BAR: Jagged Torn Felt Rips, Stitched Patch & Duct Tape ===
+  // === RUINED DIVE BAR: Organic Torn Felt Rips, Frayed Fibers, Twine Stitches & Duct Tape ===
   const drawTear = (
     tx: number,
     ty: number,
     angle: number,
     len: number,
     width: number,
+    seed: number,
   ) => {
+    const outerPts: Array<[number, number]> = [];
+    const innerPts: Array<[number, number]> = [];
+    const steps = 12;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = (t - 0.5) * len;
+      const env = Math.sin(t * Math.PI);
+      const jitter =
+        Math.sin(t * 17 + seed) * 0.26 + Math.cos(t * 29 - seed) * 0.14;
+      const topY = -env * width * (0.9 + jitter);
+      outerPts.push([x, topY - (1.8 + env * 1.4)]);
+      innerPts.push([x * 0.96, topY * 0.82]);
+    }
+    for (let i = steps; i >= 0; i--) {
+      const t = i / steps;
+      const x = (t - 0.5) * len;
+      const env = Math.sin(t * Math.PI);
+      const jitter =
+        Math.cos(t * 19 + seed * 1.3) * 0.26 + Math.sin(t * 31 + seed) * 0.12;
+      const botY = env * width * (0.85 + jitter);
+      outerPts.push([x, botY + (1.8 + env * 1.2)]);
+      innerPts.push([x * 0.96, botY * 0.8]);
+    }
+
+    const trace = (pts: Array<[number, number]>) => {
+      ctx.beginPath();
+      pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.closePath();
+    };
+
     ctx.save();
     ctx.translate(tx, ty);
     ctx.rotate(angle);
 
-    // Pale frayed torn cloth outer halo
-    ctx.beginPath();
-    ctx.moveTo(-len * 0.5, 0);
-    ctx.lineTo(-len * 0.25, -width * 0.9);
-    ctx.lineTo(0, -width * 0.65);
-    ctx.lineTo(len * 0.28, -width * 1.05);
-    ctx.lineTo(len * 0.5, 0);
-    ctx.lineTo(len * 0.22, width * 0.95);
-    ctx.lineTo(-len * 0.1, width * 0.72);
-    ctx.lineTo(-len * 0.32, width * 0.85);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(155, 162, 128, 0.48)';
+    // Subtle darkened worn halo where cloth stretches and curls around the rip
+    ctx.save();
+    trace(outerPts);
+    ctx.fillStyle = 'rgba(18, 20, 14, 0.34)';
+    ctx.fill();
+    ctx.restore();
+
+    // Frayed pale olive-grey cloth fibers radiating gently around the edges
+    ctx.strokeStyle = 'rgba(138, 146, 112, 0.42)';
+    ctx.lineWidth = 0.85;
+    for (let i = 0; i < outerPts.length; i++) {
+      const [px, py] = outerPts[i];
+      const outLen = 2 + (Math.sin(i * 4.3 + seed) * 0.5 + 0.5) * 3.2;
+      const dir = py < 0 ? -1 : 1;
+      const dx = Math.sin(i * 2.7 + seed) * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(px, py * 0.85);
+      ctx.lineTo(px + dx, py + dir * outLen);
+      ctx.stroke();
+    }
+
+    // Recessed rough dark slate backing underneath the torn cloth
+    trace(innerPts);
+    const slateGrad = ctx.createLinearGradient(0, -width, 0, width);
+    slateGrad.addColorStop(0, '#0f1012'); // deep shadow under upper cloth lip
+    slateGrad.addColorStop(0.45, '#252629');
+    slateGrad.addColorStop(1, '#303235');
+    ctx.fillStyle = slateGrad;
     ctx.fill();
 
-    // Dark exposed slate stone underneath the tear
-    ctx.beginPath();
-    ctx.moveTo(-len * 0.42, 0);
-    ctx.lineTo(-len * 0.2, -width * 0.55);
-    ctx.lineTo(len * 0.04, -width * 0.38);
-    ctx.lineTo(len * 0.24, -width * 0.62);
-    ctx.lineTo(len * 0.42, 0);
-    ctx.lineTo(len * 0.2, width * 0.55);
-    ctx.lineTo(-len * 0.06, width * 0.42);
-    ctx.lineTo(-len * 0.28, width * 0.52);
-    ctx.closePath();
-    ctx.fillStyle = '#252629';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
-    ctx.lineWidth = 1.2;
+    // Inner beveled cloth rim shadow
+    ctx.strokeStyle = 'rgba(10, 11, 9, 0.72)';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    // Tiny cracked slate vein inside the hole
-    ctx.strokeStyle = 'rgba(90, 92, 98, 0.45)';
+    // Fine chalky crack across the exposed slate inside the tear
+    ctx.save();
+    trace(innerPts);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(104, 108, 110, 0.34)';
     ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.moveTo(-len * 0.28, -width * 0.1);
-    ctx.lineTo(len * 0.05, width * 0.15);
-    ctx.lineTo(len * 0.3, -width * 0.12);
+    ctx.moveTo(-len * 0.35, -width * 0.15);
+    ctx.lineTo(-len * 0.08, width * 0.18);
+    ctx.lineTo(len * 0.16, -width * 0.08);
+    ctx.lineTo(len * 0.38, width * 0.1);
     ctx.stroke();
+    ctx.restore();
 
-    // Rough zig-zag hand-sewn repair stitches attempting to hold the tear closed
-    ctx.strokeStyle = 'rgba(218, 206, 178, 0.58)';
-    ctx.lineWidth = 1.1;
-    for (let sx = -len * 0.3; sx <= len * 0.28; sx += 11) {
+    // Crooked weathered twine repair stitches with tiny cloth puncture dimples
+    for (let sx = -len * 0.28; sx <= len * 0.26; sx += 11.5) {
+      const tilt = Math.sin(sx * 0.23 + seed) * 2.6;
+      const yTop = -width * 0.86;
+      const yBot = width * 0.84;
+
+      ctx.fillStyle = 'rgba(8, 10, 8, 0.52)';
       ctx.beginPath();
-      ctx.moveTo(sx, -width * 0.85);
-      ctx.lineTo(sx + 4, width * 0.82);
+      ctx.arc(sx, yTop, 1.3, 0, Math.PI * 2);
+      ctx.arc(sx + tilt, yBot, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(176, 158, 124, 0.62)';
+      ctx.lineWidth = 1.05;
+      ctx.beginPath();
+      ctx.moveTo(sx, yTop);
+      ctx.lineTo(sx + tilt, yBot);
       ctx.stroke();
     }
     ctx.restore();
   };
 
-  drawTear(388, 128, -0.28, 74, 13);
-  drawTear(548, 296, 0.42, 62, 11);
+  drawTear(388, 128, -0.26, 72, 11.5, 1.1);
+  drawTear(548, 298, 0.42, 60, 10, 3.4);
 
-  // Subtle smaller hairline rip near bottom-left
+  // Subtle smaller hairline rip near bottom-left (kept away from cue ball path)
   ctx.save();
-  ctx.strokeStyle = '#1b1d1b';
-  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = 'rgba(14, 15, 12, 0.85)';
+  ctx.lineWidth = 2.0;
   ctx.beginPath();
   ctx.moveTo(96, 368);
   ctx.lineTo(118, 376);
   ctx.lineTo(132, 369);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(182, 190, 152, 0.5)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(142, 150, 116, 0.44)';
+  ctx.lineWidth = 0.85;
   ctx.stroke();
   ctx.restore();
 
-  // Criss-crossed faded gray duct-tape patch holding a ripped patch near top-right corner
-  const drawTape = (tx: number, ty: number, angle: number, len: number) => {
+  // Ragged woven silver-grey duct tape patches stuck flat over corner tears
+  const drawTape = (tx: number, ty: number, angle: number, len: number, seed: number) => {
+    const hw = len * 0.5;
+    const hh = 6.2;
+    const traceTape = () => {
+      ctx.beginPath();
+      ctx.moveTo(-hw, -hh);
+      ctx.lineTo(hw, -hh);
+      // Jagged torn right end
+      for (let i = 1; i <= 5; i++) {
+        const y = -hh + (i / 5) * hh * 2;
+        const dx = (i % 2 === 0 ? -1.8 : 1.6) + Math.sin(i + seed) * 0.8;
+        ctx.lineTo(hw + dx, y);
+      }
+      ctx.lineTo(-hw, hh);
+      // Jagged torn left end
+      for (let i = 4; i >= 1; i--) {
+        const y = -hh + (i / 5) * hh * 2;
+        const dx = (i % 2 === 0 ? 1.8 : -1.6) + Math.cos(i + seed) * 0.8;
+        ctx.lineTo(-hw + dx, y);
+      }
+      ctx.closePath();
+    };
+
     ctx.save();
     ctx.translate(tx, ty);
     ctx.rotate(angle);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-    ctx.fillRect(-len * 0.5 + 1.5, -5.5, len, 12);
-    const tg = ctx.createLinearGradient(0, -6, 0, 6);
-    tg.addColorStop(0, '#9fa6ad');
-    tg.addColorStop(0.5, '#7e868e');
-    tg.addColorStop(1, '#5d646b');
+
+    // Subtle dark adhesive edge shadow
+    ctx.save();
+    ctx.translate(1.2, 1.4);
+    traceTape();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    ctx.fill();
+    ctx.restore();
+
+    traceTape();
+    const tg = ctx.createLinearGradient(0, -hh, 0, hh);
+    tg.addColorStop(0, '#8d9498');
+    tg.addColorStop(0.32, '#7c8285');
+    tg.addColorStop(0.58, '#696f73');
+    tg.addColorStop(1, '#50565a');
+    ctx.globalAlpha = 0.78;
     ctx.fillStyle = tg;
-    ctx.globalAlpha = 0.88;
-    ctx.fillRect(-len * 0.5, -6, len, 12);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = 0.8;
+    ctx.fill();
+
+    // Subtle cloth-mesh cross-hatch lines inside duct tape
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+    ctx.lineWidth = 0.7;
+    for (let x = -hw; x <= hw; x += 4.5) {
+      ctx.beginPath();
+      ctx.moveTo(x, -hh);
+      ctx.lineTo(x, hh);
+      ctx.stroke();
+    }
+    for (let y = -hh + 2; y <= hh; y += 3.5) {
+      ctx.beginPath();
+      ctx.moveTo(-hw, y);
+      ctx.lineTo(hw, y);
+      ctx.stroke();
+    }
+    // Slight crease highlight along center
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.lineWidth = 1.0;
     ctx.beginPath();
-    ctx.moveTo(-len * 0.5, -5.2);
-    ctx.lineTo(len * 0.5, -5.2);
+    ctx.moveTo(-hw + 4, -hh * 0.22);
+    ctx.lineTo(hw - 4, hh * 0.12);
     ctx.stroke();
     ctx.restore();
+    ctx.restore();
   };
-  drawTape(742, 92, -0.35, 58);
-  drawTape(742, 92, 0.52, 48);
-  drawTape(126, 224, 1.32, 46);
+
+  drawTape(742, 92, -0.35, 56, 0.9);
+  drawTape(742, 92, 0.52, 46, 2.3);
+  drawTape(116, 372, -0.22, 44, 4.1);
 }
 
 function drawRailAtmosphere(
@@ -909,29 +1079,62 @@ function drawRailAtmosphere(
   }
 
   if (style === 'ruined') {
-    // Chipped missing wood splinters along top & bottom edges
-    const chips: Array<[number, number, number, number]> = [
-      [196, -rw + 2, 26, 8],
-      [512, h + rw - 9, 34, 7],
-      [810, h + rw - 8, 22, 6],
-      [-rw + 2, 272, 8, 28],
+    // Irregular jagged chipped-wood notches along top, bottom & left rail edges
+    const chips: Array<Array<[number, number]>> = [
+      [[192, -rw + 2], [202, -rw + 9], [212, -rw + 6], [222, -rw + 11], [228, -rw + 2]],
+      [[508, h + rw - 2], [516, h + rw - 9], [528, h + rw - 6], [538, h + rw - 11], [546, h + rw - 2]],
+      [[804, h + rw - 2], [812, h + rw - 8], [824, h + rw - 6], [830, h + rw - 2]],
+      [[-rw + 2, 266], [-rw + 9, 274], [-rw + 6, 286], [-rw + 11, 294], [-rw + 2, 300]],
     ];
-    for (const [cx, cy, cw, ch] of chips) {
-      ctx.fillStyle = '#1b110b';
-      ctx.fillRect(cx, cy, cw, ch);
-      ctx.fillStyle = 'rgba(176, 138, 96, 0.42)';
-      ctx.fillRect(cx + 2, cy + 1, Math.max(2, cw - 6), 2);
+    for (const pts of chips) {
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+      ctx.closePath();
+      ctx.fillStyle = '#170e08';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(176, 138, 96, 0.42)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    // Subtle cigarette burn oval on the lower rail from years of dive-bar nights
+    ctx.save();
+    ctx.translate(384, h + rw - 21);
+    ctx.rotate(-0.18);
+    const burn = ctx.createRadialGradient(0, 0, 1, 0, 0, 9);
+    burn.addColorStop(0, 'rgba(10, 6, 3, 0.78)');
+    burn.addColorStop(0.55, 'rgba(38, 20, 8, 0.48)');
+    burn.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = burn;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 11, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Scuff scratches running along the worn wooden rails
+    ctx.strokeStyle = 'rgba(205, 170, 126, 0.16)';
+    ctx.lineWidth = 1;
+    for (const [x1, y1, x2, y2] of [
+      [258, -rw + 16, 314, -rw + 19],
+      [642, -rw + 12, 688, -rw + 15],
+      [148, h + rw - 16, 208, h + rw - 13],
+      [612, h + rw - 18, 668, h + rw - 15],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
     }
 
     // Rust smudges bleeding near the corroded pocket castings
     for (const px of [12, w * 0.5, w - 12]) {
       for (const py of [-rw + 24, h + rw - 24]) {
-        const rg = ctx.createRadialGradient(px, py, 2, px, py, 22);
-        rg.addColorStop(0, 'rgba(130, 56, 22, 0.42)');
+        const rg = ctx.createRadialGradient(px, py, 2, px, py, 26);
+        rg.addColorStop(0, 'rgba(128, 52, 18, 0.48)');
         rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.arc(px, py, 22, 0, Math.PI * 2);
+        ctx.arc(px, py, 26, 0, Math.PI * 2);
         ctx.fill();
       }
     }
