@@ -8,6 +8,7 @@ import type {
   GameMode,
 } from './core/types.ts';
 import { PoolGameEngine, type GameSnapshot } from './game/engine.ts';
+import { getCuePreviewDataUrl } from './render/cueTextures.ts';
 import { ProgressStore } from './services/progress.ts';
 import { AppUpdater, type UpdaterState } from './services/updater.ts';
 
@@ -725,13 +726,10 @@ function renderMenuData(): void {
     const active = data.selectedCue === cue.id;
     const btn = document.createElement('button');
     btn.className = `choice-btn${active ? ' selected' : ''}`;
+    const previewUrl = getCuePreviewDataUrl(cue);
     btn.innerHTML = `
-      <div class="cue-swatch">
-        <span style="background:${cue.buttColor};flex:1.1;"></span>
-        <span style="background:${cue.wrapColor};flex:0.8;"></span>
-        <span style="background:${cue.collarColor};flex:0.25;"></span>
-        <span style="background:${cue.shaftColor};flex:1.6;"></span>
-        <span style="background:${cue.tipColor};flex:0.25;"></span>
+      <div class="cue-preview-wrap">
+        <img class="cue-preview-img" src="${previewUrl}" alt="${cue.name}" draggable="false" />
       </div>
       <strong>${cue.name}</strong>
       <span>${unlocked ? (active ? 'Equipado' : 'Usar') : `🪙 ${cue.cost}`}</span>

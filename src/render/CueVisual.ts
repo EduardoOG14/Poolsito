@@ -1,4 +1,4 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import type {
   AimGuide,
   AimGuideMode,
@@ -7,10 +7,11 @@ import type {
   TableConfig,
   Vec2,
 } from '../core/types.ts';
-
-function hexNum(hex: string): number {
-  return parseInt(hex.replace('#', ''), 16);
-}
+import {
+  CUE_LOGIC_HEIGHT,
+  CUE_LOGIC_LENGTH,
+  getCueTexture,
+} from './cueTextures.ts';
 
 /**
  * Stylized cue stick, animated dashed aiming guide, ghost ball, and
@@ -23,7 +24,7 @@ export class CueVisual {
   private readonly guideGfx = new Graphics();
   private readonly bihGfx = new Graphics();
   private readonly cueShadow = new Graphics();
-  private readonly cueBody = new Graphics();
+  private readonly cueSprite = new Sprite();
   private readonly flashTrail = new Graphics();
   private readonly powerRing = new Graphics();
   private readonly powerBadge = new Container();
@@ -43,6 +44,18 @@ export class CueVisual {
   constructor() {
     this.guideContainer.addChild(this.guideGfx, this.bihGfx);
 
+    // Anchor at tip center (x = 0, y = 0.5) so rotation/pullback align precisely on cue ball
+    this.cueSprite.anchor.set(0, 0.5);
+    this.cueSprite.width = CUE_LOGIC_LENGTH;
+    this.cueSprite.height = CUE_LOGIC_HEIGHT;
+
+    this.cueShadow.moveTo(1, -2.5);
+    this.cueShadow.lineTo(CUE_LOGIC_LENGTH - 2, -6.9);
+    this.cueShadow.lineTo(CUE_LOGIC_LENGTH - 2, 6.9);
+    this.cueShadow.lineTo(1, 2.5);
+    this.cueShadow.closePath();
+    this.cueShadow.fill({ color: 0x000000, alpha: 0.72 });
+
     this.powerBadgeText = new Text({
       text: '0%',
       style: {
@@ -58,7 +71,7 @@ export class CueVisual {
     this.cueContainer.addChild(
       this.flashTrail,
       this.cueShadow,
-      this.cueBody,
+      this.cueSprite,
       this.powerRing,
       this.powerBadge,
     );
@@ -79,9 +92,9 @@ export class CueVisual {
   public setCueSkin(skin: CueSkin): void {
     if (this.currentCueSkinId === skin.id) return;
     this.currentCueSkinId = skin.id;
-    this.cueShadow.clear();
-    this.cueBody.clear();
-    this.drawCueGeometry(skin);
+    this.cueSprite.texture = getCueTexture(skin);
+    this.cueSprite.width = CUE_LOGIC_LENGTH;
+    this.cueSprite.height = CUE_LOGIC_HEIGHT;
   }
 
   public sync(
@@ -201,23 +214,23 @@ export class CueVisual {
           ? startBack * (1 - t / 0.28) - 10 * (t / 0.28)
           : -10 + 18 * ((t - 0.28) / 0.72);
 
-      this.cueBody.visible = true;
+      this.cueSprite.visible = true;
       this.cueShadow.visible = true;
       this.powerRing.visible = false;
       this.powerBadge.visible = false;
 
-      this.cueBody.position.set(this.followOrigin.x, this.followOrigin.y);
-      this.cueBody.rotation = this.followAngle + Math.PI;
-      this.cueBody.pivot.set(-forwardOffset, 0);
-      this.cueBody.alpha = fade;
+      const cosA = Math.cos(this.followAngle + Math.PI);
+      const sinA = Math.sin(this.followAngle + Math.PI);
+      const tx = this.followOrigin.x + cosA * forwardOffset;
+      const ty = this.followOrigin.y + sinA * forwardOffset;
 
-      this.cueShadow.position.set(
-        this.followOrigin.x + 4,
-        this.followOrigin.y + 7,
-      );
+      this.cueSprite.position.set(tx, ty);
+      this.cueSprite.rotation = this.followAngle + Math.PI;
+      this.cueSprite.alpha = fade;
+
+      this.cueShadow.position.set(tx + 4, ty + 7);
       this.cueShadow.rotation = this.followAngle + Math.PI;
-      this.cueShadow.pivot.set(-forwardOffset, 0);
-      this.cueShadow.alpha = fade * 0.45;
+      this.cueShadow.alpha = fade * 0.42;
 
       // Chalk streak flash at tip during early thrust
       if (t < 0.55) {
@@ -244,7 +257,7 @@ export class CueVisual {
 
     // 4. Normal aiming cue stick + dynamic shadow + pull-back power ring
     if (!showCue || !cueBall || cueBall.pocketed) {
-      this.cueBody.visible = false;
+      this.cueSprite.visible = false;
       this.cueShadow.visible = false;
       this.powerRing.visible = false;
       this.powerBadge.visible = false;
@@ -253,22 +266,23 @@ export class CueVisual {
 
     const angle = Math.atan2(aimDir.y, aimDir.x);
     const pullback = 17 + power * 96;
+    const backAngle = angle + Math.PI;
+    const tipX = cueBall.x + Math.cos(backAngle) * pullback;
+    const tipY = cueBall.y + Math.sin(backAngle) * pullback;
 
     // Subtle overhead-offset shadow beneath cue shaft
     const ox = (cueBall.x - table.playWidth * 0.5) / (table.playWidth * 0.5);
     const oy = (cueBall.y - table.playHeight * 0.5) / (table.playHeight * 0.5);
 
-    this.cueBody.visible = true;
-    this.cueBody.alpha = 1;
-    this.cueBody.position.set(cueBall.x, cueBall.y);
-    this.cueBody.rotation = angle + Math.PI;
-    this.cueBody.pivot.set(-pullback, 0);
+    this.cueSprite.visible = true;
+    this.cueSprite.alpha = 1;
+    this.cueSprite.position.set(tipX, tipY);
+    this.cueSprite.rotation = backAngle;
 
     this.cueShadow.visible = true;
-    this.cueShadow.alpha = 0.42;
-    this.cueShadow.position.set(cueBall.x + 3 + ox * 4, cueBall.y + 6 + oy * 4);
-    this.cueShadow.rotation = angle + Math.PI;
-    this.cueShadow.pivot.set(-pullback, 0);
+    this.cueShadow.alpha = 0.36;
+    this.cueShadow.position.set(tipX + 3 + ox * 4, tipY + 6 + oy * 4);
+    this.cueShadow.rotation = backAngle;
 
     // Tension ring & crisp percentage pill when charging power
     this.powerRing.clear();
@@ -309,67 +323,6 @@ export class CueVisual {
       this.powerRing.visible = false;
       this.powerBadge.visible = false;
     }
-  }
-
-  private drawCueGeometry(skin: CueSkin): void {
-    const stickLen = 385;
-
-    // Shadow silhouette
-    this.cueShadow.moveTo(0, -2.6);
-    this.cueShadow.lineTo(stickLen + 7, -6.6);
-    this.cueShadow.lineTo(stickLen + 7, 6.6);
-    this.cueShadow.lineTo(0, 2.6);
-    this.cueShadow.closePath();
-    this.cueShadow.fill(0x000000);
-
-    // Chalk tip
-    this.cueBody.roundRect(0, -2.6, 6, 5.2, 1.5).fill(hexNum(skin.tipColor));
-
-    // White ferrule
-    this.cueBody.rect(6, -2.7, 9, 5.4).fill(0xf8fafc);
-
-    // Shaft
-    this.cueBody.moveTo(15, -2.7);
-    this.cueBody.lineTo(225, -4.6);
-    this.cueBody.lineTo(225, 4.6);
-    this.cueBody.lineTo(15, 2.7);
-    this.cueBody.closePath();
-    this.cueBody.fill(hexNum(skin.shaftColor));
-
-    // Joint collar
-    this.cueBody.rect(225, -4.7, 10, 9.4).fill(hexNum(skin.collarColor));
-
-    // Grip butt
-    this.cueBody.moveTo(235, -4.7);
-    this.cueBody.lineTo(stickLen, -6.6);
-    this.cueBody.lineTo(stickLen, 6.6);
-    this.cueBody.lineTo(235, 4.7);
-    this.cueBody.closePath();
-    this.cueBody.fill(hexNum(skin.buttColor));
-
-    // Wrap band accent
-    this.cueBody.moveTo(268, -5.1);
-    this.cueBody.lineTo(330, -5.9);
-    this.cueBody.lineTo(330, 5.9);
-    this.cueBody.lineTo(268, 5.1);
-    this.cueBody.closePath();
-    this.cueBody.fill(hexNum(skin.wrapColor));
-
-    // Butt cap
-    this.cueBody.roundRect(stickLen, -6.6, 7, 13.2, 2).fill(0xe2e8f0);
-
-    // Top specular stripe along shaft for crisp arcade-premium look
-    this.cueBody.moveTo(15, -1.6);
-    this.cueBody.lineTo(stickLen, -3.8);
-    this.cueBody.stroke({ color: 0xffffff, width: 1.1, alpha: 0.36 });
-
-    // Clean outline
-    this.cueBody.moveTo(0, -2.6);
-    this.cueBody.lineTo(stickLen + 7, -6.6);
-    this.cueBody.lineTo(stickLen + 7, 6.6);
-    this.cueBody.lineTo(0, 2.6);
-    this.cueBody.closePath();
-    this.cueBody.stroke({ color: 0x05080c, width: 1.0, alpha: 0.5 });
   }
 
   private drawAnimatedDashedLine(

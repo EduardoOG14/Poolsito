@@ -22,9 +22,9 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
+    "Rediseñados los tacos en 2.5D procedural HiDPI (punta de cuero abombada y desgastada con tiza, virola marfil, arce veteado con pátina, puntas incrustadas, empuñadura de lino/cuero, anillo Hoppe y tope de goma) en mesa y tienda.",
     "Reemplazados sonidos sintéticos por grabaciones reales de billar (.wav bajo licencia MIT de Classic-Pool-Game): choque de bolas, taco, banda y tronera.",
-    "Alargados los tacos en partida (265 → 385 px) y ampliada zona táctil de agarre (440 px).",
-    "Mejorado control táctil: tocar sobre el taco detrás de la bola blanca pivota la guía suavemente sin voltear la trayectoria 180°.",
+    "Alargados los tacos en partida (398 px) y ampliada zona táctil de agarre (440 px) con pivote desde el taco sin voltear.",
     "Implementado actualizador automático en la app por tag de GitHub Releases con plugin nativo Android InAppUpdaterPlugin."
   ],
   "agents_involved": [

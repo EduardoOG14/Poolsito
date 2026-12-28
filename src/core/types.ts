@@ -163,9 +163,15 @@ export interface CueSkin {
   name: string;
   shaftColor: string;
   buttColor: string;
+  woodDark: string;
+  pointColor: string;
+  veneerColor: string;
+  inlayColor: string;
   wrapColor: string;
+  wrapStyle: 'linen' | 'leather';
   collarColor: string;
   tipColor: string;
+  leatherTipColor: string;
   cost: number;
 }
 
