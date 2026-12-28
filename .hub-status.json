@@ -22,10 +22,10 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Mejorado control táctil: tocar sobre el taco detrás de la bola blanca ahora pivota la guía suavemente desde allí sin voltear la trayectoria 180°.",
-    "Implementado actualizador automático en la app por tag de GitHub Releases (revisión silenciosa al abrir, botón en AJUSTES y plugin nativo Android InAppUpdaterPlugin).",
-    "Añadida sincronización automática de versionName y versionCode desde el tag en Gradle y GitHub Actions.",
-    "Repositorio publicado en GitHub: https://github.com/EduardoOG14/Poolsito."
+    "Reemplazado sonido de choque de bolas por síntesis multicapa realista de marfil/resina fenólica (click transitorio filtrado + armónicos modales breves y golpe seco de madera).",
+    "Alargados los tacos en partida (265 → 385 px) y ampliada zona táctil de agarre (440 px).",
+    "Mejorado control táctil: tocar sobre el taco detrás de la bola blanca pivota la guía suavemente sin voltear la trayectoria 180°.",
+    "Implementado actualizador automático en la app por tag de GitHub Releases con plugin nativo Android InAppUpdaterPlugin."
   ],
   "agents_involved": [
     "Antigravity"
