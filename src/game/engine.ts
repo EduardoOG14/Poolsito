@@ -114,6 +114,9 @@ export class PoolGameEngine {
   private keyChargeDir = 1;
   private heldNudge = 0;
   private uiPowerLock = false;
+  private touchAimMode: 'none' | 'direct' | 'cue' = 'none';
+  private touchRefAngle = 0;
+  private touchStartAimAngle = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -264,6 +267,7 @@ export class PoolGameEngine {
   public cancelCharge(): void {
     this.isChargingOnCanvas = false;
     this.isChargingWithKey = false;
+    this.touchAimMode = 'none';
     this.activePointerId = null;
     this.power = 0;
   }
@@ -434,7 +438,25 @@ export class PoolGameEngine {
       return;
     }
 
-    // Touch: dragging directly on the table aims smoothly
+    // Touch: detect if the finger landed along the cue stick behind the cue ball
+    const cueBall = this.balls.find((b) => b.id === 0);
+    if (cueBall && !cueBall.pocketed) {
+      const vx = p.x - cueBall.x;
+      const vy = p.y - cueBall.y;
+      const dist = Math.hypot(vx, vy);
+      const proj = vx * this.aimDir.x + vy * this.aimDir.y;
+      const perp = Math.abs(vx * -this.aimDir.y + vy * this.aimDir.x);
+
+      // Grabbing near the cue stick pivots it smoothly WITHOUT flipping aim 180°
+      if (proj < -4 && perp < 60 && dist <= 320) {
+        this.touchAimMode = 'cue';
+        this.touchRefAngle = Math.atan2(cueBall.y - p.y, cueBall.x - p.x);
+        this.touchStartAimAngle = Math.atan2(this.aimDir.y, this.aimDir.x);
+        return;
+      }
+    }
+
+    this.touchAimMode = 'direct';
     this.aimToward(p);
   };
 
@@ -474,9 +496,25 @@ export class PoolGameEngine {
       return;
     }
 
-    // Touch drag on canvas aims smoothly
+    // Touch drag on canvas aims smoothly (pivoting cue without flipping if grabbed on cue)
     if (this.activePointerId === ev.pointerId) {
       const p = this.screenToTable(ev.clientX, ev.clientY);
+      if (this.touchAimMode === 'cue') {
+        const cueBall = this.balls.find((b) => b.id === 0);
+        if (cueBall && !cueBall.pocketed) {
+          const dx = cueBall.x - p.x;
+          const dy = cueBall.y - p.y;
+          if (Math.hypot(dx, dy) >= 10) {
+            const curAngle = Math.atan2(dy, dx);
+            let delta = curAngle - this.touchRefAngle;
+            while (delta > Math.PI) delta -= Math.PI * 2;
+            while (delta < -Math.PI) delta += Math.PI * 2;
+            const nextAngle = this.touchStartAimAngle + delta;
+            this.aimDir = { x: Math.cos(nextAngle), y: Math.sin(nextAngle) };
+          }
+        }
+        return;
+      }
       this.aimToward(p);
     }
   };
@@ -484,6 +522,7 @@ export class PoolGameEngine {
   private handlePointerUp = (ev: PointerEvent): void => {
     if (this.activePointerId !== ev.pointerId) return;
     this.activePointerId = null;
+    this.touchAimMode = 'none';
 
     if (this.isChargingOnCanvas) {
       const shootPower = this.power;

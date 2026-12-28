@@ -22,9 +22,9 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Implementado actualizador automático en la app por tag de GitHub Releases (revisión silenciosa al abrir, botón en AJUSTES y plugin nativo Android InAppUpdaterPlugin para descargar el APK dentro de la app con barra de progreso).",
+    "Mejorado control táctil: tocar sobre el taco detrás de la bola blanca ahora pivota la guía suavemente desde allí sin voltear la trayectoria 180°.",
+    "Implementado actualizador automático en la app por tag de GitHub Releases (revisión silenciosa al abrir, botón en AJUSTES y plugin nativo Android InAppUpdaterPlugin).",
     "Añadida sincronización automática de versionName y versionCode desde el tag en Gradle y GitHub Actions.",
-    "Añadida plataforma Android con Capacitor (orientación horizontal fija sensorLandscape) y workflow de GitHub Actions.",
     "Repositorio publicado en GitHub: https://github.com/EduardoOG14/Poolsito."
   ],
   "agents_involved": [
