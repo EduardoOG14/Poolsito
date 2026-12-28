@@ -1,16 +1,25 @@
 import type { ShotEvent } from '../core/types.ts';
 
+type SfxKey = 'ball' | 'cue' | 'cushion' | 'pocket';
+
+const SFX_URLS: Record<SfxKey, string> = {
+  ball: './sfx/BallsCollide.wav',
+  cue: './sfx/Strike.wav',
+  cushion: './sfx/Side.wav',
+  pocket: './sfx/Hole.wav',
+};
+
 /**
- * Physically-inspired procedural Web Audio synthesizer for billiard impacts.
- * Models hard ivory / phenolic-resin ball clacks via a crisp filtered noise
- * transient combined with short high-Q spherical/woody resonant partials.
- * Zero external audio assets needed.
+ * Sample-based Web Audio engine using real recorded billiard sound effects
+ * bundled locally in `public/sfx/` (works 100% offline on Web & Android APK).
  */
 export class SoundEngine {
   private ctx: AudioContext | null = null;
-  private noiseBuffer: AudioBuffer | null = null;
+  private buffers = new Map<SfxKey, AudioBuffer>();
+  private loadingStarted = false;
   private muted = false;
   private lastBallSoundAt = 0;
+  private lastCushionSoundAt = 0;
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
@@ -32,24 +41,31 @@ export class SoundEngine {
       }
     }
     if (this.ctx) {
-      if (!this.noiseBuffer) {
-        this.noiseBuffer = this.createNoiseBuffer(this.ctx);
-      }
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume();
+      }
+      if (!this.loadingStarted) {
+        this.loadingStarted = true;
+        void this.preloadAll(this.ctx);
       }
     }
   }
 
-  private createNoiseBuffer(ctx: AudioContext): AudioBuffer {
-    const length = Math.floor(ctx.sampleRate * 0.08);
-    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) {
-      // Sharp exponential decay envelope baked into noise for crisp hard impacts
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.008));
-    }
-    return buffer;
+  private async preloadAll(ctx: AudioContext): Promise<void> {
+    const entries = Object.entries(SFX_URLS) as Array<[SfxKey, string]>;
+    await Promise.all(
+      entries.map(async ([key, url]) => {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const arr = await res.arrayBuffer();
+          const decoded = await ctx.decodeAudioData(arr);
+          this.buffers.set(key, decoded);
+        } catch {
+          // Ignore single-sample decode failures cleanly
+        }
+      }),
+    );
   }
 
   public playEvents(events: ShotEvent[]): void {
@@ -60,16 +76,23 @@ export class SoundEngine {
     const now = performance.now();
     for (const ev of events) {
       if (ev.type === 'ball-ball') {
-        // Short cooldown preserves crisp rapid-fire break rattle without clipping
-        if (now - this.lastBallSoundAt < 14) continue;
+        if (now - this.lastBallSoundAt < 18) continue;
         this.lastBallSoundAt = now;
-        this.playBallClack(ev.intensity);
+        const vol = Math.min(1, 0.14 + Math.pow(ev.intensity, 0.72) * 0.86);
+        const rate = 0.96 + Math.random() * 0.08;
+        this.playSample('ball', vol, rate);
       } else if (ev.type === 'cushion') {
-        this.playCushionThud(ev.intensity);
+        if (now - this.lastCushionSoundAt < 28) continue;
+        this.lastCushionSoundAt = now;
+        const vol = Math.min(0.9, 0.12 + ev.intensity * 0.75);
+        const rate = 0.95 + Math.random() * 0.1;
+        this.playSample('cushion', vol, rate);
       } else if (ev.type === 'pocket') {
-        this.playPocketDrop(ev.intensity);
+        const vol = Math.min(0.95, 0.55 + ev.intensity * 0.4);
+        this.playSample('pocket', vol, 0.98 + Math.random() * 0.05);
       } else if (ev.type === 'cue') {
-        this.playCueStrike(ev.intensity);
+        const vol = Math.min(1, 0.35 + ev.intensity * 0.65);
+        this.playSample('cue', vol, 0.97 + Math.random() * 0.06);
       }
     }
   }
@@ -112,154 +135,19 @@ export class SoundEngine {
     });
   }
 
-  private playCueStrike(intensity: number): void {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    const level = Math.min(1, Math.max(0.12, intensity));
-
-    // Leather tip pop (short filtered noise burst)
-    if (this.noiseBuffer) {
-      const noise = this.ctx.createBufferSource();
-      noise.buffer = this.noiseBuffer;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1600 + level * 900, t);
-      filter.Q.setValueAtTime(2.4, t);
-      const nGain = this.ctx.createGain();
-      nGain.gain.setValueAtTime(0.14 + level * 0.24, t);
-      nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
-      noise.connect(filter).connect(nGain).connect(this.ctx.destination);
-      noise.start(t);
-      noise.stop(t + 0.04);
-    }
-
-    // Wooden shaft knock
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(420 + level * 180, t);
-    osc.frequency.exponentialRampToValueAtTime(135, t + 0.038);
-    gain.gain.setValueAtTime(0.08 + level * 0.18, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-    osc.connect(gain).connect(this.ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.05);
-  }
-
-  /**
-   * Realistic hard ivory / phenolic-resin ball-to-ball clack:
-   * - Layer 1: ultra-short high-frequency click transient (filtered noise)
-   * - Layer 2: sharp inharmonic ceramic/ivory modal ring partials (2.4 kHz, 3.9 kHz, 5.5 kHz)
-   * - Layer 3: tight dry woody core knock (~1.05 kHz)
-   */
-  private playBallClack(intensity: number): void {
+  private playSample(key: SfxKey, volume: number, playbackRate: number): void {
     const ctx = this.ctx;
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    const level = Math.min(1, Math.max(0.08, intensity));
-    // Subtle pitch randomization so consecutive hits and breaks sound natural
-    const jitter = 0.94 + Math.random() * 0.12;
-    const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.14 + Math.pow(level, 0.78) * 0.56, t);
-    masterGain.connect(ctx.destination);
+    const buffer = this.buffers.get(key);
+    if (!ctx || !buffer) return;
 
-    // 1. Crisp glassy contact click (bandpass noise burst, ~6ms body)
-    if (this.noiseBuffer) {
-      const src = ctx.createBufferSource();
-      src.buffer = this.noiseBuffer;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = playbackRate;
 
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.setValueAtTime(1800 * jitter, t);
-
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime((3600 + level * 1600) * jitter, t);
-      bp.Q.setValueAtTime(1.8, t);
-
-      const clickGain = ctx.createGain();
-      clickGain.gain.setValueAtTime(0.55 + level * 0.35, t);
-      clickGain.gain.exponentialRampToValueAtTime(0.001, t + 0.018);
-
-      src.connect(hp).connect(bp).connect(clickGain).connect(masterGain);
-      src.start(t);
-      src.stop(t + 0.025);
-    }
-
-    // 2. Hard ivory / phenolic-resin modal ring partials (very brief, zero "beep" sweep)
-    const partials: Array<{ freq: number; amp: number; decay: number }> = [
-      { freq: 1080 * jitter, amp: 0.24, decay: 0.022 }, // Dry woody body tap
-      { freq: 2420 * jitter, amp: 0.32, decay: 0.032 }, // Primary ceramic/ivory ring
-      { freq: 3920 * jitter, amp: 0.26, decay: 0.020 }, // Bright hard-shell overtone
-      { freq: 5480 * jitter, amp: 0.14 + level * 0.12, decay: 0.013 }, // Crisp glassy snap
-    ];
-
-    for (const p of partials) {
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(p.freq, t);
-
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(p.amp, t + 0.0008);
-      g.gain.exponentialRampToValueAtTime(0.0008, t + p.decay);
-
-      osc.connect(g).connect(masterGain);
-      osc.start(t);
-      osc.stop(t + p.decay + 0.005);
-    }
-  }
-
-  private playCushionThud(intensity: number): void {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    const level = Math.min(1, Math.max(0.08, intensity));
-    const jitter = 0.94 + Math.random() * 0.12;
-
-    // Dense rubber-on-wood low-mid bump
-    const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime((165 + level * 55) * jitter, t);
-    osc.frequency.exponentialRampToValueAtTime(62, t + 0.068);
-    gain.gain.setValueAtTime(0.06 + level * 0.22, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.08);
-  }
+    gain.gain.value = volume;
 
-  private playPocketDrop(intensity: number): void {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    const level = Math.min(1, Math.max(0.25, intensity));
-
-    // Leather cup thump + soft hollow rim clack
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(280, t);
-    osc.frequency.exponentialRampToValueAtTime(88, t + 0.12);
-    gain.gain.setValueAtTime(0.11 + level * 0.14, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.15);
-
-    if (this.noiseBuffer) {
-      const n = ctx.createBufferSource();
-      n.buffer = this.noiseBuffer;
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(950, t);
-      const ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.08 + level * 0.1, t + 0.045);
-      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-      n.connect(lp).connect(ng).connect(ctx.destination);
-      n.start(t + 0.045);
-      n.stop(t + 0.12);
-    }
+    src.connect(gain).connect(ctx.destination);
+    src.start(0);
   }
 }
