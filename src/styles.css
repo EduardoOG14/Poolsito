@@ -1081,18 +1081,18 @@ body,
 /* Classic vintage pub / billiard-hall display wordmark */
 .brand-wordmark {
   font-family: 'Rye', 'Rockwell', 'Georgia', serif;
-  font-size: 27px;
+  font-size: 31px;
   font-weight: 400;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   line-height: 1;
-  background: linear-gradient(180deg, #fff6d6 0%, #f3c85c 52%, #c98a1c 100%);
+  background: linear-gradient(180deg, #fffdf0 0%, #ffe066 55%, #e5a922 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   filter:
-    drop-shadow(0 2px 0 #241206)
-    drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+    drop-shadow(0 2px 0 #1f0f04)
+    drop-shadow(0 0 12px rgba(255, 210, 77, 0.25));
 }
 
 .brand-sub {
