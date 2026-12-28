@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag de release (ej. v0.1.0)'
+        description: 'Tag de release (ej. v0.2.0)'
         required: true
-        default: 'v0.1.0'
+        default: 'v0.2.0'
 
 permissions:
   contents: write
@@ -42,10 +42,24 @@ jobs:
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-37" "build-tools;36.0.0" || sdkmanager "platforms;android-36" "build-tools;36.0.0" || true
 
+      - name: Compute version from tag
+        id: ver
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          CLEAN="${TAG#v}"
+          IFS='.' read -r MAJ MIN PAT <<< "${CLEAN%%-*}"
+          MAJ=${MAJ:-0}; MIN=${MIN:-1}; PAT=${PAT:-0}
+          CODE=$(( MAJ * 10000 + MIN * 100 + PAT ))
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "name=${CLEAN}" >> "$GITHUB_OUTPUT"
+          echo "code=${CODE}" >> "$GITHUB_OUTPUT"
+
       - name: Install dependencies
         run: npm ci
 
       - name: Build web bundle
+        env:
+          VITE_APP_VERSION: ${{ steps.ver.outputs.name }}
         run: npm run build
 
       - name: Sync Capacitor Android
@@ -56,16 +70,14 @@ jobs:
 
       - name: Build Android Debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon -PversionName="${{ steps.ver.outputs.name }}" -PversionCode="${{ steps.ver.outputs.code }}"
 
       - name: Prepare APK artifact
         id: apk
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          APK_NAME="Poolsito-${TAG}.apk"
+          APK_NAME="Poolsito-${{ steps.ver.outputs.tag }}.apk"
           cp android/app/build/outputs/apk/debug/app-debug.apk "${APK_NAME}"
           echo "name=${APK_NAME}" >> "$GITHUB_OUTPUT"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK workflow artifact
         uses: actions/upload-artifact@v4
@@ -76,15 +88,15 @@ jobs:
       - name: Create GitHub Release and attach APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.apk.outputs.tag }}
-          name: Poolsito ${{ steps.apk.outputs.tag }}
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Poolsito ${{ steps.ver.outputs.tag }}
           body: |
-            ## Poolsito ${{ steps.apk.outputs.tag }} (Android APK)
+            ## Poolsito ${{ steps.ver.outputs.tag }} (Android APK)
 
             - Juego de billar Bola 8 en **2.5D cenital** con PixiJS v8.
             - Física 2D propia con sub-stepping (8×), rotación 3D por cuaterniones y efecto (*follow / draw / english*).
             - Modos **vs IA** (Fácil/Media/Difícil), **Local 2J** y **Práctica**.
-            - Tienda con submenús **Tacos** y **Mesas**, ajustes y orientación horizontal fija (`sensorLandscape`).
+            - Tienda con submenús **Tacos** y **Mesas**, ajustes con **buscador/descarga de actualizaciones dentro de la app** y orientación horizontal fija (`sensorLandscape`).
 
             > Para instalar en Android: descarga `${{ steps.apk.outputs.name }}` y permite instalar apps de orígenes desconocidos si tu teléfono lo solicita.
           files: ${{ steps.apk.outputs.name }}

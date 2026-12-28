@@ -9,6 +9,7 @@ import type {
 } from './core/types.ts';
 import { PoolGameEngine, type GameSnapshot } from './game/engine.ts';
 import { ProgressStore } from './services/progress.ts';
+import { AppUpdater, type UpdaterState } from './services/updater.ts';
 
 type MenuView = 'home' | 'play' | 'shop' | 'settings';
 type ShopTab = 'cues' | 'tables';
@@ -318,6 +319,19 @@ app.innerHTML = `
               </div>
             </div>
 
+            <div class="setting-row setting-row-stack">
+              <div class="setting-update-head">
+                <div>
+                  <strong>Actualizaciones</strong>
+                  <span id="update-status-text">Versión actual v${__APP_VERSION__}</span>
+                </div>
+                <button class="toggle-btn update-btn" id="btn-check-updates">Buscar</button>
+              </div>
+              <div class="update-progress hidden" id="update-progress-wrap">
+                <div class="update-progress-fill" id="update-progress-fill"></div>
+              </div>
+            </div>
+
             <div class="setting-row">
               <div>
                 <strong>Progreso local</strong>
@@ -346,6 +360,20 @@ app.innerHTML = `
         </div>
       </div>
     </section>
+    <!-- Non-blocking in-app update toast (appears only when updating / new tag found) -->
+    <div class="update-toast hidden" id="update-toast" aria-live="polite">
+      <div class="update-toast-text">
+        <strong id="update-toast-title">Actualización disponible</strong>
+        <span id="update-toast-sub"></span>
+      </div>
+      <div class="update-toast-progress hidden" id="update-toast-progress">
+        <div class="update-progress-fill" id="update-toast-fill"></div>
+      </div>
+      <div class="update-toast-actions" id="update-toast-actions">
+        <button class="update-toast-btn" id="update-toast-action">Actualizar</button>
+        <button class="update-toast-close" id="update-toast-close" title="Ocultar">×</button>
+      </div>
+    </div>
   </div>
 `;
 
@@ -393,6 +421,19 @@ const settingNameInput = document.getElementById('setting-name') as HTMLInputEle
 const settingSoundBtn = document.getElementById('setting-sound') as HTMLButtonElement;
 const settingHapticsBtn = document.getElementById('setting-haptics') as HTMLButtonElement;
 const settingResetBtn = document.getElementById('setting-reset') as HTMLButtonElement;
+const btnCheckUpdates = document.getElementById('btn-check-updates') as HTMLButtonElement;
+const updateStatusText = document.getElementById('update-status-text') as HTMLElement;
+const updateProgressWrap = document.getElementById('update-progress-wrap') as HTMLElement;
+const updateProgressFill = document.getElementById('update-progress-fill') as HTMLElement;
+const updateToast = document.getElementById('update-toast') as HTMLElement;
+const updateToastTitle = document.getElementById('update-toast-title') as HTMLElement;
+const updateToastSub = document.getElementById('update-toast-sub') as HTMLElement;
+const updateToastProgress = document.getElementById('update-toast-progress') as HTMLElement;
+const updateToastFill = document.getElementById('update-toast-fill') as HTMLElement;
+const updateToastAction = document.getElementById('update-toast-action') as HTMLButtonElement;
+const updateToastClose = document.getElementById('update-toast-close') as HTMLButtonElement;
+const updateToastActions = document.getElementById('update-toast-actions') as HTMLElement;
+let updateToastDismissed = false;
 
 const viewEls: Record<MenuView, HTMLElement> = {
   home: document.getElementById('view-home') as HTMLElement,
@@ -411,6 +452,100 @@ let shopFeedbackTimer: number | null = null;
 const progress = new ProgressStore();
 let selectedMode: GameMode = 'vs-ai';
 let selectedDifficulty: AIDifficulty = 'medium';
+
+const updater = new AppUpdater(renderUpdaterState);
+
+function renderUpdaterState(u: UpdaterState): void {
+  updateStatusText.textContent = u.message;
+
+  const isDownloading = u.status === 'downloading';
+  updateProgressWrap.classList.toggle('hidden', !isDownloading);
+  updateProgressFill.style.width = `${u.progress}%`;
+
+  if (u.status === 'checking') {
+    btnCheckUpdates.textContent = 'Buscando…';
+    btnCheckUpdates.disabled = true;
+    btnCheckUpdates.classList.remove('off', 'accent');
+  } else if (u.status === 'downloading') {
+    btnCheckUpdates.textContent = `${u.progress}%`;
+    btnCheckUpdates.disabled = true;
+    btnCheckUpdates.classList.remove('off');
+    btnCheckUpdates.classList.add('accent');
+  } else if (u.status === 'available' || u.status === 'installing') {
+    btnCheckUpdates.textContent = 'Actualizar';
+    btnCheckUpdates.disabled = false;
+    btnCheckUpdates.classList.remove('off');
+    btnCheckUpdates.classList.add('accent');
+  } else if (u.status === 'permission-needed') {
+    btnCheckUpdates.textContent = 'Permitir';
+    btnCheckUpdates.disabled = false;
+    btnCheckUpdates.classList.remove('off');
+    btnCheckUpdates.classList.add('accent');
+  } else {
+    btnCheckUpdates.textContent = 'Buscar';
+    btnCheckUpdates.disabled = false;
+    btnCheckUpdates.classList.remove('accent');
+    btnCheckUpdates.classList.add('off');
+  }
+
+  // Non-blocking floating toast when a newer version is found/downloading
+  const showToast =
+    !updateToastDismissed &&
+    (u.status === 'available' ||
+      u.status === 'downloading' ||
+      u.status === 'installing' ||
+      u.status === 'permission-needed');
+  updateToast.classList.toggle('hidden', !showToast);
+  if (showToast) {
+    const tag = u.latest?.tag ?? '';
+    updateToastTitle.textContent =
+      u.status === 'downloading'
+        ? `Actualizando a ${tag}`
+        : u.status === 'installing'
+          ? `Instalando ${tag}`
+          : u.status === 'permission-needed'
+            ? 'Permiso requerido'
+            : `Nueva versión ${tag}`;
+    updateToastSub.textContent =
+      u.status === 'downloading'
+        ? `Descargando dentro de la app… ${u.progress}%`
+        : u.status === 'permission-needed'
+          ? 'Permite instalar para completar sin salir'
+          : u.status === 'installing'
+            ? 'Confirma para terminar de actualizar'
+            : 'Pulsa para actualizar sin salir';
+    updateToastProgress.classList.toggle('hidden', !isDownloading);
+    updateToastFill.style.width = `${u.progress}%`;
+    updateToastActions.classList.toggle('hidden', isDownloading);
+    updateToastAction.textContent =
+      u.status === 'permission-needed' ? 'Permitir' : 'Actualizar';
+  }
+}
+
+async function handleUpdatePrimaryAction(): Promise<void> {
+  const st = updater.getState().status;
+  updateToastDismissed = false;
+  if (st === 'available' || st === 'installing') {
+    await updater.installUpdate();
+  } else if (st === 'permission-needed') {
+    await updater.openInstallPermission();
+  } else {
+    await updater.checkForUpdates(false);
+  }
+}
+
+btnCheckUpdates.addEventListener('click', () => {
+  void handleUpdatePrimaryAction();
+});
+
+updateToastAction.addEventListener('click', () => {
+  void handleUpdatePrimaryAction();
+});
+
+updateToastClose.addEventListener('click', () => {
+  updateToastDismissed = true;
+  updateToast.classList.add('hidden');
+});
 
 const engine = new PoolGameEngine(canvas, progress, renderHUD, (p) => {
   powerFill.style.height = `${Math.round(p * 100)}%`;
@@ -809,3 +944,5 @@ function renderHUD(snap: GameSnapshot): void {
 }
 
 showMenuView(currentMenuView);
+// Automatically check GitHub Releases for newer tags on every launch
+void updater.initAndAutoCheck();

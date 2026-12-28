@@ -22,10 +22,10 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Añadida plataforma Android con Capacitor (orientación horizontal fija sensorLandscape) y workflow de GitHub Actions para compilar y publicar el APK en Releases.",
-    "Repositorio publicado en GitHub: https://github.com/EduardoOG14/Poolsito.",
-    "Añadidos logo SVG Bola 14 con tacos cruzados en X, tienda con submenús TACOS/MESAS y cartel flotante de cambio de turno.",
-    "Unificado estilo 2.5D cenital en PixiJS v8 con rieles bajo la mesa, caída realista y bandas exactas 1:1 con la física."
+    "Implementado actualizador automático en la app por tag de GitHub Releases (revisión silenciosa al abrir, botón en AJUSTES y plugin nativo Android InAppUpdaterPlugin para descargar el APK dentro de la app con barra de progreso).",
+    "Añadida sincronización automática de versionName y versionCode desde el tag en Gradle y GitHub Actions.",
+    "Añadida plataforma Android con Capacitor (orientación horizontal fija sensorLandscape) y workflow de GitHub Actions.",
+    "Repositorio publicado en GitHub: https://github.com/EduardoOG14/Poolsito."
   ],
   "agents_involved": [
     "Antigravity"
