@@ -402,6 +402,9 @@ const btnRerack = document.getElementById('btn-rerack') as HTMLButtonElement;
 const btnPlay = document.getElementById('btn-play') as HTMLButtonElement;
 const btnGoMenu = document.getElementById('btn-go-menu') as HTMLButtonElement;
 const btnGoRematch = document.getElementById('btn-go-rematch') as HTMLButtonElement;
+const navResumeBtn = document.getElementById('nav-resume') as HTMLButtonElement;
+const navPlayBtn = document.getElementById('nav-play') as HTMLButtonElement;
+const navPlayLabel = document.getElementById('nav-play-label') as HTMLElement;
 const difficultySection = document.getElementById('difficulty-section') as HTMLElement;
 const themeGrid = document.getElementById('theme-grid') as HTMLElement;
 const cueGrid = document.getElementById('cue-grid') as HTMLElement;
@@ -599,10 +602,6 @@ function setShopTab(tab: ShopTab): void {
   shopPanelCues.classList.toggle('hidden', !isCues);
   shopPanelTables.classList.toggle('hidden', isCues);
 }
-
-const navResumeBtn = document.getElementById('nav-resume') as HTMLButtonElement;
-const navPlayBtn = document.getElementById('nav-play') as HTMLButtonElement;
-const navPlayLabel = document.getElementById('nav-play-label') as HTMLElement;
 
 // Navigation wiring
 navResumeBtn.addEventListener('click', () => engine.resumeMatch());
