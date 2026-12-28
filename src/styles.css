@@ -1078,6 +1078,23 @@ body,
     0 4px 12px rgba(0, 0, 0, 0.45);
 }
 
+/* Classic vintage pub / billiard-hall display wordmark */
+.brand-wordmark {
+  font-family: 'Rye', 'Rockwell', 'Georgia', serif;
+  font-size: 27px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  background: linear-gradient(180deg, #fff6d6 0%, #f3c85c 52%, #c98a1c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter:
+    drop-shadow(0 2px 0 #241206)
+    drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+}
+
 .brand-sub {
   font-size: 12px;
   color: var(--text-muted);

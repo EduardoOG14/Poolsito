@@ -158,7 +158,7 @@ app.innerHTML = `
                 </g>
               </g>
             </svg>
-            <div class="brand-title">Poolsito</div>
+            <div class="brand-title brand-wordmark">POOLSITO</div>
           </div>
           <div class="header-pills">
             <div class="coins-pill" id="menu-coins-badge">60</div>
