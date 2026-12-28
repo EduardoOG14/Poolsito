@@ -784,10 +784,13 @@ function renderMenuData(): void {
     const active = data.selectedFelt === theme.id;
     const btn = document.createElement('button');
     btn.className = `choice-btn${active ? ' selected' : ''}`;
+    const unlockLabel = theme.unlockLeagueTier !== undefined
+      ? `🏆 Liga ${theme.unlockLeagueTier}`
+      : `🪙 ${theme.cost}`;
     btn.innerHTML = `
       <div class="theme-swatch" style="background:${theme.feltMain};border-color:${theme.railWood};"></div>
       <strong>${theme.name}</strong>
-      <span>${unlocked ? (active ? 'Equipado' : 'Usar') : `🪙 ${theme.cost}`}</span>
+      <span>${unlocked ? (active ? 'Equipado' : 'Usar') : unlockLabel}</span>
     `;
     btn.addEventListener('click', () => {
       const wasUnlocked = progress.getData().unlockedFelts.includes(theme.id);
@@ -1048,10 +1051,11 @@ function renderHUD(snap: GameSnapshot): void {
     const rewardsEl = document.getElementById('go-rewards') as HTMLElement;
     if (r) {
       rewardsEl.style.display = 'block';
-      const extra = r.unlockedLeagueName
-        ? ` · ¡Liga desbloqueada: ${r.unlockedLeagueName}!`
-        : '';
-      rewardsEl.textContent = `+${r.coinsEarned} monedas · +${r.xpEarned} XP${r.leveledUp ? ' · ¡Subiste de nivel!' : ''}${extra}`;
+      const extras: string[] = [];
+      if (r.leveledUp) extras.push('¡Subiste de nivel!');
+      if (r.unlockedLeagueName) extras.push(`¡Liga: ${r.unlockedLeagueName}!`);
+      if (r.unlockedTableName) extras.push(`¡Mesa desbloqueada: ${r.unlockedTableName}!`);
+      rewardsEl.textContent = `+${r.coinsEarned} monedas · +${r.xpEarned} XP${extras.length ? ` · ${extras.join(' · ')}` : ''}`;
     } else {
       rewardsEl.style.display = 'none';
     }

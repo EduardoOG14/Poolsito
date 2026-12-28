@@ -134,6 +134,13 @@ export class ProgressStore {
       return { ok: true };
     }
 
+    if (theme.unlockLeagueTier !== undefined) {
+      return {
+        ok: false,
+        reason: `Gana el torneo de la Liga ${theme.unlockLeagueTier} para desbloquearla`,
+      };
+    }
+
     if (this.data.coins < theme.cost) {
       return { ok: false, reason: `Necesitas ${theme.cost} monedas` };
     }
@@ -163,6 +170,7 @@ export class ProgressStore {
     xpEarned: number;
     leveledUp: boolean;
     unlockedLeagueName?: string;
+    unlockedTableName?: string;
     tournamentWon?: boolean;
     tournamentEliminated?: boolean;
     nextRound?: number;
@@ -180,6 +188,7 @@ export class ProgressStore {
     const playerWon = winner === 0;
     let base = REWARDS.lossMatch;
     let unlockedLeagueName: string | undefined;
+    let unlockedTableName: string | undefined;
     let tournamentWon = false;
     let tournamentEliminated = false;
     let nextRound: number | undefined;
@@ -197,6 +206,13 @@ export class ProgressStore {
           this.data.leagueWins[league.id] =
             (this.data.leagueWins[league.id] ?? 0) + 1;
           base = { coins: league.rewardCoins, xp: league.rewardXp };
+
+          // Unlock this league's unique thematic table for Local 2P & Practice!
+          if (!this.data.unlockedFelts.includes(league.themeId)) {
+            this.data.unlockedFelts.push(league.themeId);
+            const tableTheme = FELT_THEMES.find((t) => t.id === league.themeId);
+            if (tableTheme) unlockedTableName = tableTheme.name;
+          }
 
           if (
             league.tier >= this.data.highestUnlockedLeague &&
@@ -267,6 +283,7 @@ export class ProgressStore {
       xpEarned,
       leveledUp,
       unlockedLeagueName,
+      unlockedTableName,
       tournamentWon,
       tournamentEliminated,
       nextRound,
@@ -298,13 +315,25 @@ export class ProgressStore {
       if (!raw) return createDefaultProgress();
       const parsed = JSON.parse(raw) as Partial<ProgressData>;
       const defaults = createDefaultProgress();
+      const unlockedFelts: FeltThemeId[] =
+        Array.isArray(parsed.unlockedFelts) && parsed.unlockedFelts.length > 0
+          ? [...parsed.unlockedFelts]
+          : ['classic-green'];
+      const leagueWins: Record<string, number> =
+        parsed.leagueWins && typeof parsed.leagueWins === 'object'
+          ? parsed.leagueWins
+          : {};
+      // Retroactively unlock thematic tables for any leagues already conquered
+      for (const lg of LEAGUES) {
+        if ((leagueWins[lg.id] ?? 0) > 0 && !unlockedFelts.includes(lg.themeId)) {
+          unlockedFelts.push(lg.themeId);
+        }
+      }
+
       return {
         ...defaults,
         ...parsed,
-        unlockedFelts:
-          Array.isArray(parsed.unlockedFelts) && parsed.unlockedFelts.length > 0
-            ? parsed.unlockedFelts
-            : ['classic-green'],
+        unlockedFelts,
         unlockedCues:
           Array.isArray(parsed.unlockedCues) && parsed.unlockedCues.length > 0
             ? parsed.unlockedCues
@@ -314,10 +343,7 @@ export class ProgressStore {
           parsed.highestUnlockedLeague >= 1
             ? Math.min(LEAGUES.length, Math.floor(parsed.highestUnlockedLeague))
             : 1,
-        leagueWins:
-          parsed.leagueWins && typeof parsed.leagueWins === 'object'
-            ? parsed.leagueWins
-            : {},
+        leagueWins,
         leagueTournamentProgress:
           parsed.leagueTournamentProgress &&
           typeof parsed.leagueTournamentProgress === 'object'

@@ -255,6 +255,9 @@ export function createTableSurfaceTexture(
   ctx.lineWidth = 1;
   ctx.stroke();
 
+  // Thematic felt wear / torn cloth / beer stains / luxury lines
+  drawFeltAtmosphere(ctx, theme, w, h, rand);
+
   // Carve 2.5D slate drop edges & deep pocket wells right at the cloth lips
   for (const p of table.pockets) {
     const isTop = p.y < h * 0.5;
@@ -383,30 +386,45 @@ export function createTableSurfaceTexture(
 
   // 7. Metallic/ivory diamond sights along rails
   const railCenterOffset = rw * 0.56;
-  const drawSight = (x: number, y: number) => {
+  const drawSight = (x: number, y: number, idx: number) => {
+    // Missing sight in the ruined dive bar for unmistakable worn charm!
+    if (theme.wearStyle === 'ruined' && (idx === 2 || idx === 7)) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = 'rgba(12, 8, 5, 0.72)';
+      diamondPath(ctx, 0, 0, 4.1);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.translate(x, y);
+    if (theme.wearStyle === 'ruined') ctx.rotate((idx % 2 === 0 ? 1 : -1) * 0.14);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     diamondPath(ctx, 0, 1.2, 4.8);
     ctx.fill();
     ctx.fillStyle = theme.trimAccent;
     diamondPath(ctx, 0, 0, 4.4);
     ctx.fill();
-    ctx.fillStyle = '#fff9e6';
+    ctx.fillStyle = theme.wearStyle === 'ruined' ? '#c8b69e' : '#fff9e6';
     diamondPath(ctx, -0.6, -0.6, 1.8);
     ctx.fill();
     ctx.restore();
   };
+  let sightIdx = 0;
   for (const m of [1, 2, 3, 5, 6, 7]) {
     const x = (w / 8) * m;
-    drawSight(x, -railCenterOffset);
-    drawSight(x, h + railCenterOffset);
+    drawSight(x, -railCenterOffset, sightIdx++);
+    drawSight(x, h + railCenterOffset, sightIdx++);
   }
   for (const m of [1, 2, 3]) {
     const y = (h / 4) * m;
-    drawSight(-railCenterOffset, y);
-    drawSight(w + railCenterOffset, y);
+    drawSight(-railCenterOffset, y, sightIdx++);
+    drawSight(w + railCenterOffset, y, sightIdx++);
   }
+
+  // 8. Splintered wood cracks, chipped notches, neon glow, or luxury trim on the outer wooden frame
+  drawRailAtmosphere(ctx, theme, w, h, rw);
 
   ctx.restore();
   return Texture.from(canvas);
@@ -624,6 +642,301 @@ export function createRingTexture(size = 96): Texture {
   ctx.arc(r, r, r - 6, 0, Math.PI * 2);
   ctx.stroke();
   return Texture.from(canvas);
+}
+
+function drawFeltAtmosphere(
+  ctx: CanvasRenderingContext2D,
+  theme: FeltTheme,
+  w: number,
+  h: number,
+  rand: () => number,
+): void {
+  const style = theme.wearStyle ?? 'clean';
+
+  if (style === 'neon') {
+    // Crisp glowing inner championship frame ring
+    ctx.save();
+    ctx.strokeStyle = theme.trimAccent;
+    ctx.globalAlpha = 0.22;
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(10, 10, w - 20, h - 20);
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.5, 64, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (style === 'luxury') {
+    // Subtle gold/platinum inner tournament pinstripe & ornate double center ring
+    ctx.save();
+    ctx.strokeStyle = theme.trimAccent;
+    ctx.globalAlpha = 0.16;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(12, 12, w - 24, h - 24);
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.5, 66, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.5, 50, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (style === 'worn' || style === 'ruined') {
+    // Faded worn chalk smudges & scuff patches
+    for (let i = 0; i < (style === 'ruined' ? 14 : 6); i++) {
+      const cx = 60 + rand() * (w - 120);
+      const cy = 40 + rand() * (h - 80);
+      const rad = 18 + rand() * (style === 'ruined' ? 42 : 24);
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad);
+      g.addColorStop(
+        0,
+        i % 3 === 0 ? 'rgba(95, 130, 145, 0.14)' : 'rgba(28, 22, 14, 0.22)',
+      );
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Spilled beer ring stains (classic dive bar authenticity!)
+    const stains =
+      style === 'ruined'
+        ? [
+            { x: 165, y: 112, r: 22 },
+            { x: 585, y: 365, r: 26 },
+            { x: 342, y: 292, r: 19 },
+          ]
+        : [{ x: 190, y: 350, r: 20 }];
+    for (const s of stains) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(42, 26, 10, 0.22)';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(32, 18, 6, 0.42)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  if (style !== 'ruined') return;
+
+  // === RUINED DIVE BAR: Jagged Torn Felt Rips, Stitched Patch & Duct Tape ===
+  const drawTear = (
+    tx: number,
+    ty: number,
+    angle: number,
+    len: number,
+    width: number,
+  ) => {
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(angle);
+
+    // Pale frayed torn cloth outer halo
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.5, 0);
+    ctx.lineTo(-len * 0.25, -width * 0.9);
+    ctx.lineTo(0, -width * 0.65);
+    ctx.lineTo(len * 0.28, -width * 1.05);
+    ctx.lineTo(len * 0.5, 0);
+    ctx.lineTo(len * 0.22, width * 0.95);
+    ctx.lineTo(-len * 0.1, width * 0.72);
+    ctx.lineTo(-len * 0.32, width * 0.85);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(155, 162, 128, 0.48)';
+    ctx.fill();
+
+    // Dark exposed slate stone underneath the tear
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.42, 0);
+    ctx.lineTo(-len * 0.2, -width * 0.55);
+    ctx.lineTo(len * 0.04, -width * 0.38);
+    ctx.lineTo(len * 0.24, -width * 0.62);
+    ctx.lineTo(len * 0.42, 0);
+    ctx.lineTo(len * 0.2, width * 0.55);
+    ctx.lineTo(-len * 0.06, width * 0.42);
+    ctx.lineTo(-len * 0.28, width * 0.52);
+    ctx.closePath();
+    ctx.fillStyle = '#252629';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Tiny cracked slate vein inside the hole
+    ctx.strokeStyle = 'rgba(90, 92, 98, 0.45)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.28, -width * 0.1);
+    ctx.lineTo(len * 0.05, width * 0.15);
+    ctx.lineTo(len * 0.3, -width * 0.12);
+    ctx.stroke();
+
+    // Rough zig-zag hand-sewn repair stitches attempting to hold the tear closed
+    ctx.strokeStyle = 'rgba(218, 206, 178, 0.58)';
+    ctx.lineWidth = 1.1;
+    for (let sx = -len * 0.3; sx <= len * 0.28; sx += 11) {
+      ctx.beginPath();
+      ctx.moveTo(sx, -width * 0.85);
+      ctx.lineTo(sx + 4, width * 0.82);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  drawTear(388, 128, -0.28, 74, 13);
+  drawTear(548, 296, 0.42, 62, 11);
+
+  // Subtle smaller hairline rip near bottom-left
+  ctx.save();
+  ctx.strokeStyle = '#1b1d1b';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(96, 368);
+  ctx.lineTo(118, 376);
+  ctx.lineTo(132, 369);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(182, 190, 152, 0.5)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+
+  // Criss-crossed faded gray duct-tape patch holding a ripped patch near top-right corner
+  const drawTape = (tx: number, ty: number, angle: number, len: number) => {
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(angle);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.fillRect(-len * 0.5 + 1.5, -5.5, len, 12);
+    const tg = ctx.createLinearGradient(0, -6, 0, 6);
+    tg.addColorStop(0, '#9fa6ad');
+    tg.addColorStop(0.5, '#7e868e');
+    tg.addColorStop(1, '#5d646b');
+    ctx.fillStyle = tg;
+    ctx.globalAlpha = 0.88;
+    ctx.fillRect(-len * 0.5, -6, len, 12);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.5, -5.2);
+    ctx.lineTo(len * 0.5, -5.2);
+    ctx.stroke();
+    ctx.restore();
+  };
+  drawTape(742, 92, -0.35, 58);
+  drawTape(742, 92, 0.52, 48);
+  drawTape(126, 224, 1.32, 46);
+}
+
+function drawRailAtmosphere(
+  ctx: CanvasRenderingContext2D,
+  theme: FeltTheme,
+  w: number,
+  h: number,
+  rw: number,
+): void {
+  const style = theme.wearStyle ?? 'clean';
+
+  if (style === 'neon') {
+    ctx.save();
+    ctx.strokeStyle = theme.trimAccent;
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = theme.trimAccent;
+    ctx.shadowBlur = 10;
+    roundRect(ctx, -rw + 10, -rw + 10, w + (rw - 10) * 2, h + (rw - 10) * 2, 18);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (style === 'luxury') {
+    ctx.save();
+    ctx.strokeStyle = theme.trimAccent;
+    ctx.globalAlpha = 0.65;
+    ctx.lineWidth = 1.6;
+    roundRect(ctx, -rw + 7, -rw + 7, w + (rw - 7) * 2, h + (rw - 7) * 2, 20);
+    ctx.stroke();
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 1;
+    roundRect(ctx, -rw + 14, -rw + 14, w + (rw - 14) * 2, h + (rw - 14) * 2, 16);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  if (style !== 'ruined' && style !== 'worn') return;
+
+  // Wood cracks, splinters & chipped dents along the outer wooden frame
+  const cracks: Array<Array<[number, number]>> =
+    style === 'ruined'
+      ? [
+          [[142, -rw + 3], [156, -rw + 19], [148, -rw + 32], [164, -rw + 46]],
+          [[612, -rw + 2], [600, -rw + 18], [616, -rw + 30]],
+          [[275, h + rw - 2], [292, h + rw - 20], [284, h + rw - 38]],
+          [[738, h + rw - 3], [718, h + rw - 17], [728, h + rw - 32], [710, h + rw - 44]],
+          [[-rw + 3, 188], [-rw + 20, 202], [-rw + 34, 194]],
+          [[w + rw - 3, 305], [w + rw - 19, 290], [w + rw - 36, 304]],
+        ]
+      : [
+          [[210, -rw + 4], [222, -rw + 18], [216, -rw + 28]],
+          [[660, h + rw - 4], [648, h + rw - 19]],
+        ];
+
+  ctx.save();
+  for (const pts of cracks) {
+    // Pale splintered raw-wood lip beside crack
+    ctx.strokeStyle = 'rgba(182, 146, 104, 0.36)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x + 1, y + 1) : ctx.lineTo(x + 1, y + 1)));
+    ctx.stroke();
+
+    // Deep dark fracture line
+    ctx.strokeStyle = 'rgba(12, 7, 4, 0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.stroke();
+  }
+
+  if (style === 'ruined') {
+    // Chipped missing wood splinters along top & bottom edges
+    const chips: Array<[number, number, number, number]> = [
+      [196, -rw + 2, 26, 8],
+      [512, h + rw - 9, 34, 7],
+      [810, h + rw - 8, 22, 6],
+      [-rw + 2, 272, 8, 28],
+    ];
+    for (const [cx, cy, cw, ch] of chips) {
+      ctx.fillStyle = '#1b110b';
+      ctx.fillRect(cx, cy, cw, ch);
+      ctx.fillStyle = 'rgba(176, 138, 96, 0.42)';
+      ctx.fillRect(cx + 2, cy + 1, Math.max(2, cw - 6), 2);
+    }
+
+    // Rust smudges bleeding near the corroded pocket castings
+    for (const px of [12, w * 0.5, w - 12]) {
+      for (const py of [-rw + 24, h + rw - 24]) {
+        const rg = ctx.createRadialGradient(px, py, 2, px, py, 22);
+        rg.addColorStop(0, 'rgba(130, 56, 22, 0.42)');
+        rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(px, py, 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
 }
 
 function diamondPath(

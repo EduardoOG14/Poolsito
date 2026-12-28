@@ -160,6 +160,8 @@ export interface League {
   rewardXp: number;
   /** Accent hex color evolving from rusty iron -> bronze -> silver -> gold -> diamond */
   accentColor: string;
+  /** Unique thematic table rendered in this league and unlocked upon winning its tournament */
+  themeId: FeltThemeId;
 }
 
 export interface MatchResult {
@@ -224,7 +226,22 @@ export interface ProgressData {
   updatedAt: number;
 }
 
-export type FeltThemeId = 'classic-green' | 'tournament-blue' | 'burgundy-red';
+export type TableWearStyle = 'clean' | 'worn' | 'ruined' | 'neon' | 'luxury';
+
+export type FeltThemeId =
+  | 'classic-green'
+  | 'tournament-blue'
+  | 'burgundy-red'
+  | 'league-1-rusty'
+  | 'league-2-cantina'
+  | 'league-3-tasca'
+  | 'league-4-clover'
+  | 'league-5-retro'
+  | 'league-6-city'
+  | 'league-7-emerald'
+  | 'league-8-regional'
+  | 'league-9-national'
+  | 'league-10-world';
 
 export interface FeltTheme {
   id: FeltThemeId;
@@ -241,4 +258,8 @@ export interface FeltTheme {
   pocketMetal: string;
   lampTint: string;
   cost: number;
+  /** Optional procedural wear/atmosphere overlay */
+  wearStyle?: TableWearStyle;
+  /** If set, this table is unlocked by winning the corresponding league tournament */
+  unlockLeagueTier?: number;
 }

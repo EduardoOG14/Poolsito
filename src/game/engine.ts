@@ -1,6 +1,7 @@
 import { SoundEngine } from '../audio/sound.ts';
 import { chooseAIShot } from '../core/ai.ts';
 import {
+  FELT_THEMES,
   FIXED_DT,
   MAX_SHOT_SPEED,
   MIN_SHOT_SPEED,
@@ -62,6 +63,7 @@ export interface GameSnapshot {
     xpEarned: number;
     leveledUp: boolean;
     unlockedLeagueName?: string;
+    unlockedTableName?: string;
     tournamentWon?: boolean;
     tournamentEliminated?: boolean;
     nextRound?: number;
@@ -917,13 +919,21 @@ export class PoolGameEngine {
           )
         : null;
 
+    // In League tournaments, always play on that league's unique thematic table!
+    // In Home menu, Local 2P, and Practice, render the player's equipped table.
+    const activeTheme =
+      this.phase !== 'menu' && this.mode === 'vs-ai' && this.activeLeague
+        ? FELT_THEMES.find((t) => t.id === this.activeLeague!.themeId) ??
+          this.progress.getSelectedTheme()
+        : this.progress.getSelectedTheme();
+
     this.stage.render({
       dt,
       table: TABLE_CONFIG,
       balls: this.balls,
       players: this.players,
       isPractice: this.mode === 'practice',
-      theme: this.progress.getSelectedTheme(),
+      theme: activeTheme,
       cueSkin: this.progress.getSelectedCue(),
       aimGuideMode: this.progress.getSettings().aimGuideMode,
       aimDir: this.aimDir,
