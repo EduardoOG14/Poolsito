@@ -22,10 +22,10 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Implementado modo carrera de 10 Ligas progresivas bajo UN JUGADOR (desde Bar El Rincón Oxidado hasta Torneo Mundial Poolsito), con desbloqueo secuencial, rivales con nombre e IA de precisión continua.",
+    "Convertida cada una de las 10 Ligas en un torneo eliminatorio de 3 victorias seguidas (Cuartos → Semifinal → Final) con 30 retadores temáticos (desde Borrachito de la esquina y El Loquito hasta Farmeador de Aura, Faker y Rey Arturo).",
+    "Añadidos indicadores de progreso de torneo (3 puntos dorados), trofeos por liga y reinicio a 0/3 al perder una ronda.",
     "Añadido botón verde esmeralda REANUDAR al abrir Menú con una partida en curso.",
-    "Aplicada tipografía clásica de bar Rye en mayúsculas doradas al rótulo POOLSITO y rediseñados tacos reales 2.5D procedurales.",
-    "Integrados sonidos reales de billar (.wav MIT) y pivote táctil desde el taco sin voltear la trayectoria."
+    "Integrados tipografía Rye dorada en POOLSITO, tacos 2.5D reales, sonidos reales .wav y pivote táctil desde el taco."
   ],
   "agents_involved": [
     "Antigravity"

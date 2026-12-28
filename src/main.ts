@@ -1,5 +1,12 @@
 import './styles.css';
-import { BALL_COLORS, CUE_SKINS, FELT_THEMES, LEAGUES } from './core/constants.ts';
+import {
+  BALL_COLORS,
+  CUE_SKINS,
+  FELT_THEMES,
+  LEAGUES,
+  TOURNAMENT_ROUND_LABELS,
+  TOURNAMENT_WINS_REQUIRED,
+} from './core/constants.ts';
 import type {
   AIDifficulty,
   AimGuideMode,
@@ -715,8 +722,16 @@ function renderMenuData(): void {
   for (const league of LEAGUES) {
     const locked = league.tier > maxUnlocked;
     const winsCount = data.leagueWins[league.id] ?? 0;
+    const curRound = progress.getLeagueRound(league.id);
+    const curRival = league.rivals[curRound] ?? league.rivals[0];
+    const roundLabel = TOURNAMENT_ROUND_LABELS[curRound] ?? 'Ronda';
     const isSelected = selectedLeague.id === league.id;
     const skillPct = Math.round(league.aiSkill * 100);
+
+    const pipsHtml = Array.from({ length: TOURNAMENT_WINS_REQUIRED }, (_, i) => {
+      const done = i < curRound;
+      return `<span class="tourney-pip${done ? ' done' : ''}"></span>`;
+    }).join('');
 
     const card = document.createElement('button');
     card.className = `league-card${isSelected ? ' selected' : ''}${locked ? ' locked' : ''}`;
@@ -728,18 +743,19 @@ function renderMenuData(): void {
       <div class="league-info">
         <div class="league-name-row">
           <strong>${league.name}</strong>
-          ${winsCount > 0 ? `<span class="league-won-badge">✓ ${winsCount}</span>` : ''}
+          ${winsCount > 0 ? `<span class="league-won-badge">🏆 ${winsCount}</span>` : ''}
         </div>
         <div class="league-desc">${league.description}</div>
         <div class="league-meta">
-          <span>Rival: <b>${league.rivalName}</b></span>
+          <span>${roundLabel}: <b>${curRival}</b></span>
           <span>·</span>
-          <span>Dificultad: <b>${skillPct}%</b></span>
+          <span>IA <b>${skillPct}%</b></span>
+          ${locked ? '' : `<span class="tourney-pips" title="3 victorias seguidas para ganar la liga">${pipsHtml}</span>`}
         </div>
       </div>
       <div class="league-reward">
         <span class="league-coins">+${league.rewardCoins}</span>
-        <span class="league-xp">+${league.rewardXp} XP</span>
+        <span class="league-xp">${league.rewardXp} XP</span>
       </div>
     `;
     if (!locked) {
@@ -750,7 +766,10 @@ function renderMenuData(): void {
     }
     leaguesList.appendChild(card);
   }
-  btnLeaguePlay.textContent = `Jugar · ${selectedLeague.rivalName}`;
+  const activeRoundIdx = progress.getLeagueRound(selectedLeague.id);
+  const activeRoundLabel = TOURNAMENT_ROUND_LABELS[activeRoundIdx] ?? 'Ronda';
+  const activeRival = selectedLeague.rivals[activeRoundIdx] ?? selectedLeague.rivals[0];
+  btnLeaguePlay.textContent = `${activeRoundLabel} · ${activeRival}`;
 
   // Shop tab unlock counters
   const unlockedCuesCount = CUE_SKINS.filter((c) => data.unlockedCues.includes(c.id)).length;
@@ -1002,17 +1021,37 @@ function renderHUD(snap: GameSnapshot): void {
   if (snap.phase === 'game-over') {
     const winnerName =
       snap.winner !== null ? snap.players[snap.winner].name : 'Jugador';
-    (document.getElementById('go-title') as HTMLElement).textContent =
-      `¡${winnerName} gana!`;
-    (document.getElementById('go-reason') as HTMLElement).textContent =
-      snap.winReason ?? '';
+    const r = snap.rewards;
+    const titleEl = document.getElementById('go-title') as HTMLElement;
+    const reasonEl = document.getElementById('go-reason') as HTMLElement;
+
+    if (r?.tournamentWon && snap.activeLeague) {
+      titleEl.textContent = `🏆 ¡Campeón!`;
+      reasonEl.textContent = `Conquistaste ${snap.activeLeague.name} (3/3 seguidas)`;
+      btnGoRematch.textContent = 'Jugar otra vez';
+    } else if (r?.nextRound !== undefined && snap.activeLeague) {
+      const nextLbl = TOURNAMENT_ROUND_LABELS[r.nextRound] ?? 'Siguiente Ronda';
+      const nextRival = snap.activeLeague.rivals[r.nextRound] ?? '';
+      titleEl.textContent = `¡Ronda ganada! (${r.nextRound}/3)`;
+      reasonEl.textContent = `Siguiente: ${nextLbl} vs ${nextRival}`;
+      btnGoRematch.textContent = nextLbl === 'Final' ? 'Jugar Final' : 'Siguiente Ronda';
+    } else if (r?.tournamentEliminated && snap.activeLeague) {
+      titleEl.textContent = 'Eliminado (0/3)';
+      reasonEl.textContent = `${winnerName} te sacó de ${snap.activeLeague.name}`;
+      btnGoRematch.textContent = 'Reintentar Torneo';
+    } else {
+      titleEl.textContent = `¡${winnerName} gana!`;
+      reasonEl.textContent = snap.winReason ?? '';
+      btnGoRematch.textContent = 'Revancha';
+    }
+
     const rewardsEl = document.getElementById('go-rewards') as HTMLElement;
-    if (snap.rewards) {
+    if (r) {
       rewardsEl.style.display = 'block';
-      const extra = snap.rewards.unlockedLeagueName
-        ? ` · ¡Nueva liga: ${snap.rewards.unlockedLeagueName}!`
+      const extra = r.unlockedLeagueName
+        ? ` · ¡Liga desbloqueada: ${r.unlockedLeagueName}!`
         : '';
-      rewardsEl.textContent = `+${snap.rewards.coinsEarned} monedas · +${snap.rewards.xpEarned} XP${snap.rewards.leveledUp ? ' · ¡Subiste de nivel!' : ''}${extra}`;
+      rewardsEl.textContent = `+${r.coinsEarned} monedas · +${r.xpEarned} XP${r.leveledUp ? ' · ¡Subiste de nivel!' : ''}${extra}`;
     } else {
       rewardsEl.style.display = 'none';
     }

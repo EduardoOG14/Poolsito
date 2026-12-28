@@ -5,6 +5,7 @@ import {
   MAX_SHOT_SPEED,
   MIN_SHOT_SPEED,
   TABLE_CONFIG,
+  TOURNAMENT_ROUND_LABELS,
 } from '../core/constants.ts';
 import {
   clamp,
@@ -61,8 +62,12 @@ export interface GameSnapshot {
     xpEarned: number;
     leveledUp: boolean;
     unlockedLeagueName?: string;
+    tournamentWon?: boolean;
+    tournamentEliminated?: boolean;
+    nextRound?: number;
   } | null;
   activeLeague: League | null;
+  activeRound: number;
   muted: boolean;
   isBreakShot: boolean;
   turnBanner: TurnBanner | null;
@@ -81,6 +86,7 @@ export class PoolGameEngine {
   private mode: GameMode = 'vs-ai';
   private difficulty: AIDifficulty = 'medium';
   private activeLeague: League | null = null;
+  private activeRound = 0;
   private players: [PlayerState, PlayerState] = [
     { name: 'Jugador 1', group: null, isAI: false },
     { name: 'IA Media', group: null, isAI: true },
@@ -189,10 +195,13 @@ export class PoolGameEngine {
 
     this.mode = mode;
     this.activeLeague = mode === 'vs-ai' ? league : null;
+    this.activeRound = this.activeLeague
+      ? this.progress.getLeagueRound(this.activeLeague.id)
+      : 0;
     this.difficulty = this.activeLeague ? this.activeLeague.difficulty : difficulty;
     const pName = this.progress.getData().playerName;
     const aiLabel = this.activeLeague
-      ? this.activeLeague.rivalName
+      ? this.activeLeague.rivals[this.activeRound] ?? this.activeLeague.rivals[0]
       : difficulty === 'easy'
         ? 'IA Fácil'
         : difficulty === 'hard'
@@ -241,13 +250,14 @@ export class PoolGameEngine {
 
     if (mode === 'practice') {
       this.turnBanner = null;
-    } else {
+    } else if (this.activeLeague) {
+      const roundLabel = TOURNAMENT_ROUND_LABELS[this.activeRound] ?? 'Ronda';
       this.pushTurnBanner(
         0,
-        this.activeLeague
-          ? `Liga ${this.activeLeague.tier} · ${this.activeLeague.name}`
-          : 'Saque inicial',
+        `${roundLabel} (${this.activeRound + 1}/3) · ${this.activeLeague.name}`,
       );
+    } else {
+      this.pushTurnBanner(0, 'Saque inicial');
     }
 
     this.sound.unlock();
@@ -845,13 +855,17 @@ export class PoolGameEngine {
   private executeAITurn(): void {
     if (this.phase !== 'ai-thinking') return;
     const aiPlayer = this.players[this.currentTurn];
+    // Scale AI precision subtly upward across the 3 tournament rounds (Cuartos < Semifinal < Final)
+    const roundSkill = this.activeLeague
+      ? clamp(this.activeLeague.aiSkill + (this.activeRound - 1) * 0.035, 0.05, 0.99)
+      : undefined;
     const decision = chooseAIShot(
       this.balls,
       TABLE_CONFIG,
       aiPlayer.group,
       this.difficulty,
       this.isBreakShot,
-      this.activeLeague?.aiSkill,
+      roundSkill,
     );
 
     const cueBall = this.balls.find((b) => b.id === 0);
@@ -970,6 +984,7 @@ export class PoolGameEngine {
       turnBanner: this.turnBanner,
       canResume: this.hasActiveMatch,
       activeLeague: this.activeLeague,
+      activeRound: this.activeRound,
     });
   }
 }

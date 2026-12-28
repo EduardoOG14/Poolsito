@@ -1,4 +1,10 @@
-import { CUE_SKINS, FELT_THEMES, LEAGUES, REWARDS } from '../core/constants.ts';
+import {
+  CUE_SKINS,
+  FELT_THEMES,
+  LEAGUES,
+  REWARDS,
+  TOURNAMENT_WINS_REQUIRED,
+} from '../core/constants.ts';
 import type {
   AIDifficulty,
   CueSkin,
@@ -47,6 +53,7 @@ function createDefaultProgress(): ProgressData {
     unlockedCues: ['classic-maple'],
     highestUnlockedLeague: 1,
     leagueWins: {},
+    leagueTournamentProgress: {},
     settings: {
       muted: false,
       haptics: true,
@@ -138,6 +145,11 @@ export class ProgressStore {
     return { ok: true };
   }
 
+  public getLeagueRound(leagueId: string): number {
+    const val = this.data.leagueTournamentProgress[leagueId] ?? 0;
+    return Math.max(0, Math.min(TOURNAMENT_WINS_REQUIRED - 1, Math.floor(val)));
+  }
+
   public recordMatch(
     mode: GameMode,
     winner: PlayerIndex,
@@ -151,6 +163,9 @@ export class ProgressStore {
     xpEarned: number;
     leveledUp: boolean;
     unlockedLeagueName?: string;
+    tournamentWon?: boolean;
+    tournamentEliminated?: boolean;
+    nextRound?: number;
   } {
     const isPractice = mode === 'practice';
     if (isPractice) {
@@ -164,11 +179,43 @@ export class ProgressStore {
 
     const playerWon = winner === 0;
     let base = REWARDS.lossMatch;
+    let unlockedLeagueName: string | undefined;
+    let tournamentWon = false;
+    let tournamentEliminated = false;
+    let nextRound: number | undefined;
+
     if (playerWon) {
       if (mode === 'local') {
         base = REWARDS.winLocal;
       } else if (league) {
-        base = { coins: league.rewardCoins, xp: league.rewardXp };
+        const curWins = this.getLeagueRound(league.id);
+        const newWins = curWins + 1;
+        if (newWins >= TOURNAMENT_WINS_REQUIRED) {
+          // Won all 3 consecutive matches -> League tournament conquered!
+          tournamentWon = true;
+          this.data.leagueTournamentProgress[league.id] = 0;
+          this.data.leagueWins[league.id] =
+            (this.data.leagueWins[league.id] ?? 0) + 1;
+          base = { coins: league.rewardCoins, xp: league.rewardXp };
+
+          if (
+            league.tier >= this.data.highestUnlockedLeague &&
+            league.tier < LEAGUES.length
+          ) {
+            this.data.highestUnlockedLeague = league.tier + 1;
+            const next = LEAGUES.find((l) => l.tier === league.tier + 1);
+            if (next) unlockedLeagueName = next.name;
+          }
+        } else {
+          // Advance to next consecutive round inside this league's tournament
+          this.data.leagueTournamentProgress[league.id] = newWins;
+          nextRound = newWins;
+          const mult = newWins === 1 ? 0.35 : 0.45;
+          base = {
+            coins: Math.round(league.rewardCoins * mult),
+            xp: Math.round(league.rewardXp * mult),
+          };
+        }
       } else if (difficulty === 'easy') {
         base = REWARDS.winVsEasy;
       } else if (difficulty === 'hard') {
@@ -176,6 +223,10 @@ export class ProgressStore {
       } else {
         base = REWARDS.winVsMedium;
       }
+    } else if (league) {
+      // Any loss eliminates the player from the active 3-win tournament run
+      this.data.leagueTournamentProgress[league.id] = 0;
+      tournamentEliminated = true;
     }
 
     const coinsEarned =
@@ -186,25 +237,11 @@ export class ProgressStore {
     this.data.matchesPlayed += 1;
     this.data.ballsPocketed += ballsPocketedByPlayer;
 
-    let unlockedLeagueName: string | undefined;
     if (playerWon) {
       this.data.wins += 1;
       this.data.currentStreak += 1;
       if (this.data.currentStreak > this.data.bestStreak) {
         this.data.bestStreak = this.data.currentStreak;
-      }
-
-      if (league) {
-        this.data.leagueWins[league.id] =
-          (this.data.leagueWins[league.id] ?? 0) + 1;
-        if (
-          league.tier >= this.data.highestUnlockedLeague &&
-          league.tier < LEAGUES.length
-        ) {
-          this.data.highestUnlockedLeague = league.tier + 1;
-          const next = LEAGUES.find((l) => l.tier === league.tier + 1);
-          if (next) unlockedLeagueName = next.name;
-        }
       }
     } else {
       this.data.losses += 1;
@@ -225,7 +262,15 @@ export class ProgressStore {
 
     const leveledUp = this.addRewards(coinsEarned, xpEarned);
     this.save();
-    return { coinsEarned, xpEarned, leveledUp, unlockedLeagueName };
+    return {
+      coinsEarned,
+      xpEarned,
+      leveledUp,
+      unlockedLeagueName,
+      tournamentWon,
+      tournamentEliminated,
+      nextRound,
+    };
   }
 
   public reset(): void {
@@ -272,6 +317,11 @@ export class ProgressStore {
         leagueWins:
           parsed.leagueWins && typeof parsed.leagueWins === 'object'
             ? parsed.leagueWins
+            : {},
+        leagueTournamentProgress:
+          parsed.leagueTournamentProgress &&
+          typeof parsed.leagueTournamentProgress === 'object'
+            ? parsed.leagueTournamentProgress
             : {},
         settings: {
           ...defaults.settings,

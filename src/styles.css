@@ -1140,6 +1140,27 @@ body,
   font-weight: 800;
 }
 
+.tourney-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 4px;
+}
+
+.tourney-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(226, 181, 90, 0.4);
+}
+
+.tourney-pip.done {
+  background: var(--accent-gold);
+  border-color: #fff2b2;
+  box-shadow: 0 0 6px rgba(245, 184, 0, 0.65);
+}
+
 .league-reward {
   display: flex;
   flex-direction: column;

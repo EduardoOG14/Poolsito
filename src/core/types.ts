@@ -150,8 +150,9 @@ export interface League {
   tier: number; // 1..10
   name: string;
   description: string;
-  rivalName: string;
-  /** Smooth AI skill factor from 0 (dive-bar rookie) to 1 (world champion) */
+  /** 3 consecutive challengers: [Cuartos (1/3), Semifinal (2/3), Final (3/3)] */
+  rivals: [string, string, string];
+  /** Smooth base AI skill factor from 0 (dive-bar rookie) to 1 (world champion) */
   aiSkill: number;
   /** Derived coarse difficulty for backwards compatibility with history logs */
   difficulty: AIDifficulty;
@@ -216,6 +217,8 @@ export interface ProgressData {
   unlockedCues: CueSkinId[];
   highestUnlockedLeague: number; // 1..10
   leagueWins: Record<string, number>;
+  /** Current consecutive win count inside each league tournament (0..2) */
+  leagueTournamentProgress: Record<string, number>;
   settings: GameSettings;
   history: MatchResult[];
   updatedAt: number;
