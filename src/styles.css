@@ -998,6 +998,25 @@ body,
   gap: 10px;
 }
 
+.leagues-header-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.leagues-legend {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #bbf7d0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(20, 83, 45, 0.55);
+  border: 1px solid rgba(74, 222, 128, 0.36);
+  white-space: nowrap;
+}
+
 .leagues-progress-pill {
   font-size: 11px;
   font-weight: 800;
@@ -1255,6 +1274,7 @@ body,
 }
 
 .league-won-badge {
+  position: relative;
   font-size: 10px;
   font-weight: 800;
   padding: 2px 7px;
@@ -1264,6 +1284,32 @@ body,
   color: #bbf7d0;
   flex-shrink: 0;
   backdrop-filter: blur(4px);
+}
+
+.league-won-badge::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #f0fdf4;
+  background: rgba(7, 16, 12, 0.94);
+  border: 1px solid rgba(74, 222, 128, 0.5);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  transform: translateY(-2px);
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  z-index: 6;
+}
+
+.league-won-badge:hover::after {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .league-desc {

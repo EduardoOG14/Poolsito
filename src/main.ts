@@ -254,7 +254,10 @@ app.innerHTML = `
         <!-- VIEW: LEAGUES (10 Progressive Leagues Horizontal Bar Carousel) -->
         <div class="menu-view hidden" id="view-leagues">
           <div class="leagues-header-row">
-            <div class="section-title" style="margin:0;">Ligas de Pool (1–10)</div>
+            <div class="leagues-header-left">
+              <div class="section-title" style="margin:0;">Ligas de Pool (1–10)</div>
+              <span class="leagues-legend">🏆 Veces que has ganado el torneo</span>
+            </div>
             <span class="leagues-progress-pill" id="leagues-progress-pill">1/10 desbloqueadas</span>
           </div>
           <div class="leagues-carousel-shell">
@@ -780,8 +783,9 @@ function renderMenuData(): void {
     const isSelected = selectedLeague.id === league.id;
     const skillPct = Math.round(league.aiSkill * 100);
 
+    const starsEarned = Math.min(TOURNAMENT_WINS_REQUIRED, winsCount);
     const pipsHtml = Array.from({ length: TOURNAMENT_WINS_REQUIRED }, (_, i) => {
-      const done = i < curRound;
+      const done = i < starsEarned;
       return `<span class="tourney-star${done ? ' done' : ''}" aria-hidden="true">
         <svg viewBox="0 0 24 24" class="tourney-star-svg">
           <path d="M12 2.4l2.92 5.92 6.53.95-4.73 4.6 1.12 6.51L12 17.3l-5.84 3.08 1.12-6.51-4.73-4.6 6.53-.95L12 2.4z" />
@@ -800,7 +804,7 @@ function renderMenuData(): void {
           ${league.tier}
         </div>
         <div class="league-art-top-right">
-          ${winsCount > 0 ? `<span class="league-won-badge">🏆 ${winsCount}</span>` : ''}
+          ${winsCount > 0 ? `<span class="league-won-badge" title="Veces que has ganado el torneo" aria-label="Veces que has ganado el torneo: ${winsCount}" data-tooltip="Veces que has ganado el torneo">🏆 ${winsCount}</span>` : ''}
           <span class="league-ia-badge">IA ${skillPct}%</span>
         </div>
         ${locked ? '<div class="league-lock-overlay"><span class="league-lock-chip">🔒 Bloqueada</span></div>' : ''}
@@ -813,7 +817,7 @@ function renderMenuData(): void {
         <div class="league-footer">
           <div class="league-meta">
             <span>${roundLabel}: <b>${curRival}</b></span>
-            ${locked ? '' : `<span class="tourney-pips" title="3 victorias seguidas para ganar la liga">${pipsHtml}</span>`}
+            ${locked ? '' : `<span class="tourney-pips" title="Torneos ganados en esta liga (${starsEarned}/${TOURNAMENT_WINS_REQUIRED})">${pipsHtml}</span>`}
           </div>
           <div class="league-reward">
             <span class="league-coins">+${league.rewardCoins}</span>
