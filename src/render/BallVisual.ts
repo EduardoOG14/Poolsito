@@ -119,9 +119,10 @@ export class BallVisual {
     this.overlay.width = ball.radius * 2;
     this.overlay.height = ball.radius * 2;
 
+    // Stroke strictly inside ball.radius so rendered silhouette matches physics 1:1
     const outline = new Graphics();
-    outline.circle(0, 0, ball.radius);
-    outline.stroke({ color: 0x05080c, width: 1.15, alpha: 0.55 });
+    outline.circle(0, 0, ball.radius - 0.55);
+    outline.stroke({ color: 0x05080c, width: 1.1, alpha: 0.55 });
 
     this.container.addChild(this.halo, this.maskGfx, maskedLayer, this.overlay, outline);
   }
@@ -135,9 +136,10 @@ export class BallVisual {
     this.container.position.set(ball.x, ball.y);
 
     // Overhead lamp centered on table -> contact shadow offsets radially outward
+    // Kept subtle so balls resting flush against cushions feel solidly grounded on felt
     const dx = (ball.x - table.playWidth * 0.5) / (table.playWidth * 0.5);
     const dy = (ball.y - table.playHeight * 0.5) / (table.playHeight * 0.5);
-    this.shadow.position.set(ball.x + 2.4 + dx * 3.8, ball.y + 3.6 + dy * 3.8);
+    this.shadow.position.set(ball.x + 1.8 + dx * 2.2, ball.y + 2.6 + dy * 2.2);
 
     // Realistic 2.5D pocket drop: shifts slightly downward (+Y) with gravity while shrinking
     // below the raised leather lip and darkening into the cylindrical pocket floor!

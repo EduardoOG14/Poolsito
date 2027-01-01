@@ -22,11 +22,11 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Añadida aleatorización microscópica realista en el primer saque (imperfecciones invisibles <0.2 px en el triángulo + micro-variación de ±0.4° en ángulo, ±1.8% en potencia y ±0.04 en efecto) para evitar saques repetidos.",
-    "Reemplazados los 3 puntos de progreso de cada liga por 3 estrellas 2.5D con contenedor vacío y relleno dorado a juego con los botones principales.",
-    "Convertido el menú de 10 Ligas en un carrusel horizontal con flechas, rueda y soporte táctil, con ilustraciones propias para cada bar/arena.",
-    "Pulido el desgaste orgánico de Rincón Oxidado y creadas 10 mesas temáticas únicas por liga desbloqueables al ganar cada torneo.",
-    "Añadido botón verde esmeralda REANUDAR, tipografía Rye dorada en POOLSITO, tacos 2.5D reales, sonidos .wav y pivote táctil."
+    "Corregida la sensación de bolas montadas sobre la banda: añadida contención post-colisión en física (0 px de penetración), sombras de bolas enmascaradas al tapete, contorno de bola y bisel de banda ajustados 1:1 a los bordes.",
+    "Añadida aleatorización microscópica realista en el primer saque (imperfecciones invisibles <0.2 px + micro-variación en ángulo, potencia y efecto).",
+    "Reemplazados los 3 puntos de progreso de cada liga por 3 estrellas 2.5D con contenedor vacío y relleno dorado.",
+    "Convertido el menú de 10 Ligas en un carrusel horizontal con ilustraciones propias para cada bar/arena desde Bar El Rincón Oxidado hasta Torneo Mundial Poolsito.",
+    "Pulido el desgaste orgánico de Rincón Oxidado y creadas 10 mesas temáticas únicas por liga desbloqueables al ganar cada torneo."
   ],
   "agents_involved": [
     "Antigravity"

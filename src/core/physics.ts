@@ -468,6 +468,44 @@ export function stepPhysics(
         }
       }
     }
+
+    // 5. Post-collision cushion containment pass:
+    // Guarantees ball-to-ball separation can NEVER shove a ball inside a cushion or jaw.
+    for (const b of balls) {
+      if (b.pocketed) continue;
+      const r = b.radius;
+      for (const seg of table.cushions) {
+        const abX = seg.bx - seg.ax;
+        const abY = seg.by - seg.ay;
+        const abLenSq = abX * abX + abY * abY;
+        if (abLenSq < 1e-8) continue;
+
+        const t = Math.max(
+          0,
+          Math.min(1, ((b.x - seg.ax) * abX + (b.y - seg.ay) * abY) / abLenSq),
+        );
+        const closestX = seg.ax + abX * t;
+        const closestY = seg.ay + abY * t;
+        const dx = b.x - closestX;
+        const dy = b.y - closestY;
+        const distSq = dx * dx + dy * dy;
+
+        if (distSq >= r * r || distSq < 1e-9) continue;
+
+        const dist = Math.sqrt(distSq);
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = r - dist;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
+
+        const vn = b.vx * nx + b.vy * ny;
+        if (vn < 0) {
+          b.vx -= (1 + CUSHION_RESTITUTION * 0.85) * vn * nx;
+          b.vy -= (1 + CUSHION_RESTITUTION * 0.85) * vn * ny;
+        }
+      }
+    }
   }
 
   // Clamp tiny residual velocities to clean zero

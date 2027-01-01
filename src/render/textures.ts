@@ -364,29 +364,44 @@ export function createTableSurfaceTexture(
     ctx.fillStyle = cGrad;
     ctx.fill();
 
-    // Dark crisp jaw/rail seam border
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.48)';
-    ctx.lineWidth = 1.4;
+    // Dark crisp jaw/rail seam border clipped strictly inside cushion body
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.lineWidth = 2.0;
     ctx.stroke();
 
-    // Bright rubber bevel highlight along the playing edge facing the felt
+    // Bright rubber bevel highlight tucked strictly INSIDE the cushion edge
+    // so the playing-surface boundary matches physics walls (0, w, 0, h) 1:1.
     ctx.strokeStyle = theme.cushionBevel;
-    ctx.globalAlpha = isBottomRail ? 0.85 : 0.62;
-    ctx.lineWidth = 2.6;
+    ctx.globalAlpha = isBottomRail ? 0.88 : 0.68;
+    ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(poly.facingStart.x, poly.facingStart.y);
     ctx.lineTo(poly.facingEnd.x, poly.facingEnd.y);
     ctx.stroke();
     ctx.globalAlpha = 1;
+    ctx.restore();
 
-    // Subtle specular dot on jaw rubber facing
+    // Subtle specular dot on jaw rubber facing (nudged slightly onto cushion body)
+    const fx = poly.facingEnd.x - poly.facingStart.x;
+    const fy = poly.facingEnd.y - poly.facingStart.y;
+    const fLen = Math.hypot(fx, fy) || 1;
+    const intoX = isTopRail ? 0 : isBottomRail ? 0 : poly.facingStart.x === 0 ? -1.2 : 1.2;
+    const intoY = isTopRail ? -1.2 : isBottomRail ? 1.2 : 0;
     ctx.fillStyle = 'rgba(255,255,255,0.28)';
     ctx.beginPath();
-    ctx.arc(poly.facingStart.x, poly.facingStart.y, 1.8, 0, Math.PI * 2);
+    ctx.arc(poly.facingStart.x + intoX, poly.facingStart.y + intoY, 1.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(poly.facingEnd.x, poly.facingEnd.y, 1.8, 0, Math.PI * 2);
+    ctx.arc(
+      poly.facingEnd.x + intoX + (fx / fLen) * 0,
+      poly.facingEnd.y + intoY + (fy / fLen) * 0,
+      1.5,
+      0,
+      Math.PI * 2,
+    );
     ctx.fill();
     ctx.restore();
   }

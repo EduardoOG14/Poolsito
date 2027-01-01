@@ -55,6 +55,7 @@ export class PixiStage {
   private readonly pocketDropLayer = new Container();
   private readonly pocketMask = new Graphics();
   private readonly shadowLayer = new Container();
+  private readonly feltShadowMask = new Graphics();
   private readonly ballLayer = new Container();
   private readonly tableRenderer: TableRenderer;
   private readonly ballTray: BallTrayManager;
@@ -108,6 +109,15 @@ export class PixiStage {
     this.pocketMask.fill(0xffffff);
     this.pocketDropLayer.mask = this.pocketMask;
 
+    // Mask ball contact shadows strictly to the playing felt + pocket openings
+    // so shadows NEVER bleed over the raised cushion rubber tops or wood frame!
+    this.feltShadowMask.rect(0, 0, this.table.playWidth, this.table.playHeight);
+    for (const p of this.table.pockets) {
+      this.feltShadowMask.circle(p.x, p.y, p.visualRadius);
+    }
+    this.feltShadowMask.fill(0xffffff);
+    this.shadowLayer.mask = this.feltShadowMask;
+
     // Strict visual layer stack (bottom to top)
     this.world.addChild(
       this.ballTray.container,
@@ -116,6 +126,7 @@ export class PixiStage {
       this.pocketDropLayer,
       this.tableRenderer.rimOverlayContainer,
       this.cueVisual.guideContainer,
+      this.feltShadowMask,
       this.shadowLayer,
       this.ballLayer,
       this.cueVisual.cueContainer,
