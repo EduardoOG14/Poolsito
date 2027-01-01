@@ -246,13 +246,17 @@ app.innerHTML = `
           </div>
         </div>
 
-        <!-- VIEW: LEAGUES (10 Progressive Leagues for Single Player) -->
+        <!-- VIEW: LEAGUES (10 Progressive Leagues Horizontal Bar Carousel) -->
         <div class="menu-view hidden" id="view-leagues">
           <div class="leagues-header-row">
             <div class="section-title" style="margin:0;">Ligas de Pool (1–10)</div>
             <span class="leagues-progress-pill" id="leagues-progress-pill">1/10 desbloqueadas</span>
           </div>
-          <div class="leagues-scroll" id="leagues-list"></div>
+          <div class="leagues-carousel-shell">
+            <button class="carousel-nav-btn" id="btn-leagues-prev" type="button" aria-label="Bar anterior">‹</button>
+            <div class="leagues-scroll" id="leagues-list"></div>
+            <button class="carousel-nav-btn" id="btn-leagues-next" type="button" aria-label="Siguiente bar">›</button>
+          </div>
           <div class="btn-row">
             <button class="secondary-btn" id="btn-leagues-back" style="flex:1;">← Volver</button>
             <button class="primary-btn" id="btn-league-play" style="flex:1.8;">Jugar Liga</button>
@@ -408,8 +412,11 @@ const btnGoRematch = document.getElementById('btn-go-rematch') as HTMLButtonElem
 const navResumeBtn = document.getElementById('nav-resume') as HTMLButtonElement;
 const navPlayBtn = document.getElementById('nav-play') as HTMLButtonElement;
 const navPlayLabel = document.getElementById('nav-play-label') as HTMLElement;
+const menuCard = menuOverlay.querySelector('.card') as HTMLElement;
 const leaguesList = document.getElementById('leagues-list') as HTMLElement;
 const leaguesProgressPill = document.getElementById('leagues-progress-pill') as HTMLElement;
+const btnLeaguesPrev = document.getElementById('btn-leagues-prev') as HTMLButtonElement;
+const btnLeaguesNext = document.getElementById('btn-leagues-next') as HTMLButtonElement;
 const btnLeaguesBack = document.getElementById('btn-leagues-back') as HTMLButtonElement;
 const btnLeaguePlay = document.getElementById('btn-league-play') as HTMLButtonElement;
 const themeGrid = document.getElementById('theme-grid') as HTMLElement;
@@ -570,6 +577,7 @@ const engine = new PoolGameEngine(canvas, progress, renderHUD, (p) => {
 
 function showMenuView(view: MenuView): void {
   currentMenuView = view;
+  menuCard.classList.toggle('leagues-mode', view === 'leagues');
   (Object.keys(viewEls) as MenuView[]).forEach((k) => {
     viewEls[k].classList.toggle('hidden', k !== view);
   });
@@ -578,7 +586,46 @@ function showMenuView(view: MenuView): void {
     disarmReset();
   }
   renderMenuData();
+  if (view === 'leagues') {
+    requestAnimationFrame(() => scrollSelectedLeagueIntoView(false));
+  }
 }
+
+function scrollSelectedLeagueIntoView(smooth: boolean): void {
+  const active = leaguesList.querySelector('.league-card.selected') as HTMLElement | null;
+  if (active) {
+    active.scrollIntoView({
+      behavior: smooth ? 'smooth' : 'auto',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }
+  updateLeagueNavButtons();
+}
+
+function updateLeagueNavButtons(): void {
+  const maxScroll = Math.max(0, leaguesList.scrollWidth - leaguesList.clientWidth - 2);
+  btnLeaguesPrev.disabled = leaguesList.scrollLeft <= 2;
+  btnLeaguesNext.disabled = leaguesList.scrollLeft >= maxScroll;
+}
+
+btnLeaguesPrev.addEventListener('click', () => {
+  leaguesList.scrollBy({ left: -280, behavior: 'smooth' });
+});
+btnLeaguesNext.addEventListener('click', () => {
+  leaguesList.scrollBy({ left: 280, behavior: 'smooth' });
+});
+leaguesList.addEventListener('scroll', updateLeagueNavButtons, { passive: true });
+leaguesList.addEventListener(
+  'wheel',
+  (ev) => {
+    if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && leaguesList.scrollWidth > leaguesList.clientWidth) {
+      ev.preventDefault();
+      leaguesList.scrollLeft += ev.deltaY;
+    }
+  },
+  { passive: false },
+);
 
 function showShopFeedback(text: string, isError: boolean): void {
   shopFeedback.textContent = text;
@@ -737,35 +784,45 @@ function renderMenuData(): void {
     card.className = `league-card${isSelected ? ' selected' : ''}${locked ? ' locked' : ''}`;
     card.disabled = locked;
     card.innerHTML = `
-      <div class="league-tier-badge" style="background:${locked ? '#1e293b' : league.accentColor};">
-        ${locked ? '🔒' : league.tier}
+      <div class="league-art-wrap">
+        <img class="league-art-img" src="${league.imageUrl}" alt="${league.name}" loading="lazy" draggable="false" />
+        <div class="league-art-scrim"></div>
+        <div class="league-tier-badge" style="background:${locked ? '#1e293b' : league.accentColor};">
+          ${league.tier}
+        </div>
+        <div class="league-art-top-right">
+          ${winsCount > 0 ? `<span class="league-won-badge">🏆 ${winsCount}</span>` : ''}
+          <span class="league-ia-badge">IA ${skillPct}%</span>
+        </div>
+        ${locked ? '<div class="league-lock-overlay"><span class="league-lock-chip">🔒 Bloqueada</span></div>' : ''}
       </div>
-      <div class="league-info">
+      <div class="league-body">
         <div class="league-name-row">
           <strong>${league.name}</strong>
-          ${winsCount > 0 ? `<span class="league-won-badge">🏆 ${winsCount}</span>` : ''}
         </div>
         <div class="league-desc">${league.description}</div>
-        <div class="league-meta">
-          <span>${roundLabel}: <b>${curRival}</b></span>
-          <span>·</span>
-          <span>IA <b>${skillPct}%</b></span>
-          ${locked ? '' : `<span class="tourney-pips" title="3 victorias seguidas para ganar la liga">${pipsHtml}</span>`}
+        <div class="league-footer">
+          <div class="league-meta">
+            <span>${roundLabel}: <b>${curRival}</b></span>
+            ${locked ? '' : `<span class="tourney-pips" title="3 victorias seguidas para ganar la liga">${pipsHtml}</span>`}
+          </div>
+          <div class="league-reward">
+            <span class="league-coins">+${league.rewardCoins}</span>
+            <span class="league-xp">${league.rewardXp} XP</span>
+          </div>
         </div>
-      </div>
-      <div class="league-reward">
-        <span class="league-coins">+${league.rewardCoins}</span>
-        <span class="league-xp">${league.rewardXp} XP</span>
       </div>
     `;
     if (!locked) {
       card.addEventListener('click', () => {
         selectedLeague = league;
         renderMenuData();
+        requestAnimationFrame(() => scrollSelectedLeagueIntoView(true));
       });
     }
     leaguesList.appendChild(card);
   }
+  requestAnimationFrame(updateLeagueNavButtons);
   const activeRoundIdx = progress.getLeagueRound(selectedLeague.id);
   const activeRoundLabel = TOURNAMENT_ROUND_LABELS[activeRoundIdx] ?? 'Ronda';
   const activeRival = selectedLeague.rivals[activeRoundIdx] ?? selectedLeague.rivals[0];

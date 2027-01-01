@@ -162,6 +162,8 @@ export interface League {
   accentColor: string;
   /** Unique thematic table rendered in this league and unlocked upon winning its tournament */
   themeId: FeltThemeId;
+  /** Illustrated venue backdrop image bundled in public/bars/ */
+  imageUrl: string;
 }
 
 export interface MatchResult {

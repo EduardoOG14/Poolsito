@@ -538,6 +538,7 @@ export const LEAGUES: League[] = [
     rewardXp: 65,
     accentColor: '#78716c',
     themeId: 'league-1-rusty',
+    imageUrl: './bars/rusty-corner.jpg',
   },
   {
     id: 'last-round',
@@ -551,6 +552,7 @@ export const LEAGUES: League[] = [
     rewardXp: 85,
     accentColor: '#8d6e63',
     themeId: 'league-2-cantina',
+    imageUrl: './bars/last-round.jpg',
   },
   {
     id: 'neighborhood-tasca',
@@ -564,6 +566,7 @@ export const LEAGUES: League[] = [
     rewardXp: 110,
     accentColor: '#a16207',
     themeId: 'league-3-tasca',
+    imageUrl: './bars/neighborhood-tasca.jpg',
   },
   {
     id: 'clover-brewery',
@@ -577,6 +580,7 @@ export const LEAGUES: League[] = [
     rewardXp: 135,
     accentColor: '#b45309',
     themeId: 'league-4-clover',
+    imageUrl: './bars/clover-brewery.jpg',
   },
   {
     id: 'retro-hall',
@@ -590,6 +594,7 @@ export const LEAGUES: League[] = [
     rewardXp: 170,
     accentColor: '#16a34a',
     themeId: 'league-5-retro',
+    imageUrl: './bars/retro-hall.jpg',
   },
   {
     id: 'city-open',
@@ -603,6 +608,7 @@ export const LEAGUES: League[] = [
     rewardXp: 210,
     accentColor: '#0ea5e9',
     themeId: 'league-6-city',
+    imageUrl: './bars/city-open.jpg',
   },
   {
     id: 'emerald-club',
@@ -616,6 +622,7 @@ export const LEAGUES: League[] = [
     rewardXp: 260,
     accentColor: '#10b981',
     themeId: 'league-7-emerald',
+    imageUrl: './bars/emerald-club.jpg',
   },
   {
     id: 'regional-masters',
@@ -629,6 +636,7 @@ export const LEAGUES: League[] = [
     rewardXp: 320,
     accentColor: '#cbd5e1',
     themeId: 'league-8-regional',
+    imageUrl: './bars/regional-masters.jpg',
   },
   {
     id: 'national-cup',
@@ -642,6 +650,7 @@ export const LEAGUES: League[] = [
     rewardXp: 390,
     accentColor: '#f5b800',
     themeId: 'league-9-national',
+    imageUrl: './bars/national-cup.jpg',
   },
   {
     id: 'world-championship',
@@ -655,6 +664,7 @@ export const LEAGUES: League[] = [
     rewardXp: 550,
     accentColor: '#38bdf8',
     themeId: 'league-10-world',
+    imageUrl: './bars/world-championship.jpg',
   },
 ];
 
