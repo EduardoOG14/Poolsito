@@ -342,10 +342,35 @@ export class PoolGameEngine {
     const cueBall = this.balls.find((b) => b.id === 0);
     if (!cueBall || cueBall.pocketed) return;
 
-    const speed =
+    const baseSpeed =
       MIN_SHOT_SPEED + (MAX_SHOT_SPEED - MIN_SHOT_SPEED) * clamped;
+    let dirX = this.aimDir.x;
+    let dirY = this.aimDir.y;
+    let speed = baseSpeed;
+    let shotSpin: SpinInput = { x: this.spin.x, y: this.spin.y };
+
+    // On the break shot only, apply microscopic real-world strike imperfections
+    // so identical full-power breaks never produce the exact same rack scatter.
+    if (this.isBreakShot) {
+      const triRand = () => Math.random() + Math.random() - 1; // bell-shaped in [-1, 1]
+      const angleJitter = triRand() * 0.007; // ±0.40°
+      const c = Math.cos(angleJitter);
+      const s = Math.sin(angleJitter);
+      dirX = this.aimDir.x * c - this.aimDir.y * s;
+      dirY = this.aimDir.x * s + this.aimDir.y * c;
+      speed = clamp(
+        baseSpeed * (1 + triRand() * 0.018),
+        MIN_SHOT_SPEED,
+        MAX_SHOT_SPEED * 1.018,
+      );
+      shotSpin = {
+        x: clamp(shotSpin.x + triRand() * 0.04, -1, 1),
+        y: clamp(shotSpin.y + triRand() * 0.04, -1, 1),
+      };
+    }
+
     this.telemetry = createEmptyTelemetry();
-    const ev = applyCueShot(cueBall, this.aimDir.x, this.aimDir.y, speed, this.spin);
+    const ev = applyCueShot(cueBall, dirX, dirY, speed, shotSpin);
     this.sound.playEvents([ev]);
     this.stage.handleShotEvents([ev], this.balls);
     this.stage.triggerShotFollowThrough(

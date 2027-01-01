@@ -80,8 +80,10 @@ export function createRack(table: TableConfig): Ball[] {
     13, 6, 14, 7, 15,
   ];
 
-  // Slight gap prevents overlapping jitter at break
-  const spacing = r * 2 + 0.35;
+  // Slight gap prevents overlapping jitter at break while allowing tiny
+  // realistic rack imperfections (chaos theory amplifies them on impact)
+  const spacing = r * 2 + 0.55;
+  const maxJitter = 0.18; // invisible (<0.2px), strictly non-overlapping (2 * 0.18 < 0.55)
   const rowStepX = spacing * Math.sqrt(3) * 0.5;
   let index = 0;
 
@@ -91,11 +93,13 @@ export function createRack(table: TableConfig): Ball[] {
     const startY = table.footSpot.y - (row * spacing) * 0.5;
     for (let col = 0; col < ballsInRow; col++) {
       const id = rackOrder[index++];
+      const jx = (Math.random() + Math.random() - 1) * maxJitter;
+      const jy = (Math.random() + Math.random() - 1) * maxJitter;
       const y = startY + col * spacing;
       balls.push({
         id,
-        x,
-        y,
+        x: x + jx,
+        y: y + jy,
         vx: 0,
         vy: 0,
         spinX: 0,
