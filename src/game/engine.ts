@@ -353,19 +353,19 @@ export class PoolGameEngine {
     // so identical full-power breaks never produce the exact same rack scatter.
     if (this.isBreakShot) {
       const triRand = () => Math.random() + Math.random() - 1; // bell-shaped in [-1, 1]
-      const angleJitter = triRand() * 0.007; // ±0.40°
+      const angleJitter = triRand() * 0.024; // ±1.37°
       const c = Math.cos(angleJitter);
       const s = Math.sin(angleJitter);
       dirX = this.aimDir.x * c - this.aimDir.y * s;
       dirY = this.aimDir.x * s + this.aimDir.y * c;
       speed = clamp(
-        baseSpeed * (1 + triRand() * 0.018),
+        baseSpeed * (1 + triRand() * 0.045),
         MIN_SHOT_SPEED,
-        MAX_SHOT_SPEED * 1.018,
+        MAX_SHOT_SPEED * 1.045,
       );
       shotSpin = {
-        x: clamp(shotSpin.x + triRand() * 0.04, -1, 1),
-        y: clamp(shotSpin.y + triRand() * 0.04, -1, 1),
+        x: clamp(shotSpin.x + triRand() * 0.08, -1, 1),
+        y: clamp(shotSpin.y + triRand() * 0.08, -1, 1),
       };
     }
 
@@ -711,6 +711,7 @@ export class PoolGameEngine {
           TABLE_CONFIG,
           FIXED_DT,
           this.telemetry,
+          this.isBreakShot,
         );
         if (events.length > 0) {
           for (const ev of events) {

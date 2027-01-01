@@ -49,6 +49,42 @@ function createInitialQuat(ballId: number): [number, number, number, number] {
   return [Math.cos(half), 0, 0, Math.sin(half)];
 }
 
+/** Official-style randomized 8-ball rack: 8 centered, one solid & one stripe on rear corners */
+function buildRandomizedRackOrder(): number[] {
+  const solids = [1, 2, 3, 4, 5, 6, 7];
+  const stripes = [9, 10, 11, 12, 13, 14, 15];
+  const shuffle = <T,>(arr: T[]): T[] => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  };
+  shuffle(solids);
+  shuffle(stripes);
+
+  // Rear corners (indices 10 and 14) must be one solid and one stripe
+  const cornerSolid = solids.pop()!;
+  const cornerStripe = stripes.pop()!;
+  const swapCorners = Math.random() < 0.5;
+  const cornerA = swapCorners ? cornerStripe : cornerSolid;
+  const cornerB = swapCorners ? cornerSolid : cornerStripe;
+
+  const rest = shuffle([...solids, ...stripes]);
+  const slots = new Array<number>(15);
+  slots[4] = 8; // Center of row 2
+  slots[10] = cornerA; // Rear top corner
+  slots[14] = cornerB; // Rear bottom corner
+
+  let k = 0;
+  for (let i = 0; i < 15; i++) {
+    if (slots[i] === undefined) {
+      slots[i] = rest[k++];
+    }
+  }
+  return slots;
+}
+
 /** Standard 8-ball triangle rack with the 8-ball in the center and mixed corners */
 export function createRack(table: TableConfig): Ball[] {
   const balls: Ball[] = [];
@@ -71,19 +107,12 @@ export function createRack(table: TableConfig): Ball[] {
     quat: createInitialQuat(0),
   });
 
-  // Official-style rack layout (8 in center, one solid and one stripe on rear corners)
-  const rackOrder: number[] = [
-    1,
-    9, 2,
-    10, 8, 3,
-    11, 4, 12, 5,
-    13, 6, 14, 7, 15,
-  ];
+  const rackOrder = buildRandomizedRackOrder();
 
   // Slight gap prevents overlapping jitter at break while allowing tiny
   // realistic rack imperfections (chaos theory amplifies them on impact)
   const spacing = r * 2 + 0.55;
-  const maxJitter = 0.18; // invisible (<0.2px), strictly non-overlapping (2 * 0.18 < 0.55)
+  const maxJitter = 0.24; // invisible (<0.25px), strictly non-overlapping (2 * 0.24 < 0.55)
   const rowStepX = spacing * Math.sqrt(3) * 0.5;
   let index = 0;
 
@@ -207,6 +236,7 @@ export function stepPhysics(
   table: TableConfig,
   dt: number,
   telemetry: ShotTelemetry,
+  breakChaos = false,
 ): ShotEvent[] {
   const events: ShotEvent[] = [];
   const subDt = dt / PHYSICS_SUBSTEPS;
@@ -439,12 +469,23 @@ export function stepPhysics(
         const cueBall = a.id === 0 ? a : b.id === 0 ? b : null;
         const cuePreSpeed = cueBall ? Math.hypot(cueBall.vx, cueBall.vy) : 0;
 
-        // Equal-mass elastic impulse
-        const impulse = ((1 + BALL_RESTITUTION) * 0.5) * velAlongNormal;
-        a.vx -= impulse * nx;
-        a.vy -= impulse * ny;
-        b.vx += impulse * nx;
-        b.vy += impulse * ny;
+        // Equal-mass elastic impulse (tiny contact-throw chaos on break only)
+        let inx = nx;
+        let iny = ny;
+        let restitution = BALL_RESTITUTION;
+        if (breakChaos && velAlongNormal > 120) {
+          const throwAngle = (Math.random() - 0.5) * 0.085; // ±2.4° micro contact throw
+          const tc = Math.cos(throwAngle);
+          const ts = Math.sin(throwAngle);
+          inx = nx * tc - ny * ts;
+          iny = nx * ts + ny * tc;
+          restitution = BALL_RESTITUTION * (0.97 + Math.random() * 0.05);
+        }
+        const impulse = ((1 + restitution) * 0.5) * velAlongNormal;
+        a.vx -= impulse * inx;
+        a.vy -= impulse * iny;
+        b.vx += impulse * inx;
+        b.vy += impulse * iny;
 
         // Apply follow/draw spin transfer on cue ball's first hit
         if (cueBall && Math.abs(cueBall.spinY) > 0.04 && cuePreSpeed > 30) {

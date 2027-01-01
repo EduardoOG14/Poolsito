@@ -22,8 +22,8 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Corregida la sensación de bolas montadas sobre la banda: añadida contención post-colisión en física (0 px de penetración), sombras de bolas enmascaradas al tapete, contorno de bola y bisel de banda ajustados 1:1 a los bordes.",
-    "Añadida aleatorización microscópica realista en el primer saque (imperfecciones invisibles <0.2 px + micro-variación en ángulo, potencia y efecto).",
+    "Mejorada la aleatoriedad del primer saque: triángulo barajado según reglas oficiales (8 al centro, una lisa y una rayada en esquinas traseras) y dispersión caótica en los choques de apertura.",
+    "Corregida la sensación de bolas montadas sobre la banda: contención post-colisión (0 px de penetración), sombras enmascaradas al tapete, contorno de bola y bisel de banda 1:1.",
     "Reemplazados los 3 puntos de progreso de cada liga por 3 estrellas 2.5D con contenedor vacío y relleno dorado.",
     "Convertido el menú de 10 Ligas en un carrusel horizontal con ilustraciones propias para cada bar/arena desde Bar El Rincón Oxidado hasta Torneo Mundial Poolsito.",
     "Pulido el desgaste orgánico de Rincón Oxidado y creadas 10 mesas temáticas únicas por liga desbloqueables al ganar cada torneo."
