@@ -21,7 +21,7 @@ export interface StageRenderState {
   dt: number;
   table: TableConfig;
   balls: Ball[];
-  players: [PlayerState, PlayerState];
+  players: PlayerState[];
   isPractice: boolean;
   theme: FeltTheme;
   cueSkin: CueSkin;

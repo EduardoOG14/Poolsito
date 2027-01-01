@@ -6,7 +6,7 @@ interface TrayEntry {
   ballId: number;
   ballRef: Ball;
   visual: BallVisual;
-  owner: PlayerIndex;
+  owner: 0 | 1;
   order: number;
   x: number;
   y: number;
@@ -166,19 +166,25 @@ export class BallTrayManager {
   public sync(
     dt: number,
     balls: Ball[],
-    players: [PlayerState, PlayerState],
+    players: PlayerState[],
     isPractice: boolean,
   ): void {
+    const isThreePlayer = !isPractice && players.length === 3;
+    const isFourPlayer = !isPractice && players.length === 4;
+    const singleRail = isPractice || isThreePlayer;
+
     // Update subtle rail captions
     const groupText = (p: PlayerState, fallback: string) => {
       if (isPractice) return fallback;
-      if (p.group === 'solid') return `${p.name.toUpperCase()} · LISAS`;
-      if (p.group === 'stripe') return `${p.name.toUpperCase()} · RAYADAS`;
-      return p.name.toUpperCase();
+      if (isThreePlayer) return 'BOLAS ENTRONERADAS';
+      const label = isFourPlayer ? (p.team === 1 ? 'EQUIPO 2' : 'EQUIPO 1') : p.name.toUpperCase();
+      if (p.group === 'solid') return `${label} · LISAS`;
+      if (p.group === 'stripe') return `${label} · RAYADAS`;
+      return label;
     };
     this.bottomLabelText.text = groupText(players[0], 'PRÁCTICA');
-    this.topLabelText.text = isPractice ? '' : groupText(players[1], 'RIVAL');
-    this.topRailContainer.visible = !isPractice;
+    this.topLabelText.text = singleRail ? '' : groupText(players[1], 'RIVAL');
+    this.topRailContainer.visible = !singleRail;
 
     // Track active pocketed object balls
     const activeIds = new Set<number>();
@@ -262,10 +268,10 @@ export class BallTrayManager {
 
   private resolveOwner(
     ball: Ball,
-    players: [PlayerState, PlayerState],
+    players: PlayerState[],
     isPractice: boolean,
-  ): PlayerIndex {
-    if (isPractice) return 0;
+  ): 0 | 1 {
+    if (isPractice || players.length === 3) return 0;
     if (ball.id >= 1 && ball.id <= 7) {
       if (players[0].group === 'solid') return 0;
       if (players[1].group === 'solid') return 1;
@@ -273,7 +279,11 @@ export class BallTrayManager {
       if (players[0].group === 'stripe') return 0;
       if (players[1].group === 'stripe') return 1;
     }
-    return ball.pocketedBy ?? 0;
+    const by: PlayerIndex = ball.pocketedBy ?? 0;
+    if (players.length === 4) {
+      return (by % 2) as 0 | 1;
+    }
+    return by === 1 ? 1 : 0;
   }
 
   private animateEntry(entry: TrayEntry, dt: number): void {

@@ -29,17 +29,19 @@ export function isOnEightBall(balls: Ball[], playerGroup: BallGroup | null): boo
 }
 
 /**
- * Evaluates standard casual 8-ball rules after all balls come to rest.
+ * Evaluates casual 8-ball rules for 2 players (1v1), 3 players (free-for-all points),
+ * and 4 players (2v2 alternating teams) after all balls come to rest.
  */
 export function evaluateTurn(
   mode: GameMode,
   currentTurn: PlayerIndex,
-  players: [PlayerState, PlayerState],
+  players: PlayerState[],
   balls: Ball[],
   telemetry: ShotTelemetry,
   isBreakShot: boolean,
 ): TurnOutcome {
-  const opponent: PlayerIndex = currentTurn === 0 ? 1 : 0;
+  const playerCount = players.length;
+  const nextPlayerIdx = ((currentTurn + 1) % playerCount) as PlayerIndex;
   const currentPlayer = players[currentTurn];
   const eightPocketed = telemetry.pocketedBallIds.includes(8);
   const objectBallsPocketed = telemetry.pocketedBallIds.filter((id) => id !== 8);
@@ -65,7 +67,116 @@ export function evaluateTurn(
     };
   }
 
-  // Determine remaining balls in player's group BEFORE this shot
+  // === 3-Player Free-For-All Mode (Points per ball + 8-ball worth +3 to finish) ===
+  if (mode === 'local' && playerCount === 3) {
+    const remainingObjects = balls.some(
+      (b) => b.id > 0 && b.id !== 8 && !b.pocketed,
+    );
+    let foul = false;
+    let foulReason: string | null = null;
+
+    if (telemetry.cueBallPocketed) {
+      foul = true;
+      foulReason = 'Falta: bola blanca entronerada';
+    } else if (telemetry.firstContactBallId === null) {
+      foul = true;
+      foulReason = 'Falta: no se golpeó ninguna bola';
+    } else if (remainingObjects && telemetry.firstContactBallId === 8) {
+      foul = true;
+      foulReason = 'Falta: aún quedan bolas, no puedes golpear la 8 primero';
+    }
+
+    if (
+      !foul &&
+      objectBallsPocketed.length === 0 &&
+      !eightPocketed &&
+      !telemetry.cushionContactAfterFirstHit
+    ) {
+      foul = true;
+      foulReason = 'Falta: ninguna bola tocó banda tras el contacto';
+    }
+
+    // Early 8-ball: respot cleanly and pass turn with ball-in-hand (keeps 3P fun!)
+    if (eightPocketed && (remainingObjects || foul)) {
+      const reason = remainingObjects
+        ? 'Falta: bola 8 entronerada antes de tiempo (recolocada)'
+        : `${foulReason ?? 'Falta'} en la bola 8 (recolocada)`;
+      return {
+        nextTurn: nextPlayerIdx,
+        ballInHand: true,
+        foul: true,
+        foulReason: reason,
+        winner: null,
+        winReason: null,
+        scoredOwnBall: false,
+        respotEight: true,
+        message: `${reason}. Bola en mano para ${players[nextPlayerIdx].name}.`,
+      };
+    }
+
+    // Legal 8-ball finish: +3 bonus points, highest score wins (tie goes to shooter!)
+    if (eightPocketed && !remainingObjects && !foul) {
+      let bestIdx: PlayerIndex = currentTurn;
+      let bestScore = (currentPlayer.score ?? 0) + 3;
+      for (let i = 0; i < players.length; i++) {
+        if (i === currentTurn) continue;
+        const sc = players[i].score ?? 0;
+        if (sc > bestScore) {
+          bestScore = sc;
+          bestIdx = i as PlayerIndex;
+        }
+      }
+      return {
+        nextTurn: currentTurn,
+        ballInHand: false,
+        foul: false,
+        foulReason: null,
+        winner: bestIdx,
+        winReason: `¡Final por puntos! (${bestScore} pts)`,
+        scoredOwnBall: true,
+        message: `¡${players[bestIdx].name} gana con ${bestScore} pts!`,
+      };
+    }
+
+    if (foul) {
+      return {
+        nextTurn: nextPlayerIdx,
+        ballInHand: true,
+        foul: true,
+        foulReason,
+        winner: null,
+        winReason: null,
+        scoredOwnBall: false,
+        message: `${foulReason}. Bola en mano para ${players[nextPlayerIdx].name}.`,
+      };
+    }
+
+    if (objectBallsPocketed.length > 0) {
+      return {
+        nextTurn: currentTurn,
+        ballInHand: false,
+        foul: false,
+        foulReason: null,
+        winner: null,
+        winReason: null,
+        scoredOwnBall: true,
+        message: `+${objectBallsPocketed.length} pt${objectBallsPocketed.length > 1 ? 's' : ''} para ${currentPlayer.name}. ¡Sigue tirando!`,
+      };
+    }
+
+    return {
+      nextTurn: nextPlayerIdx,
+      ballInHand: false,
+      foul: false,
+      foulReason: null,
+      winner: null,
+      winReason: null,
+      scoredOwnBall: false,
+      message: `Turno de ${players[nextPlayerIdx].name}.`,
+    };
+  }
+
+  // === Standard 1v1 (2P / vs IA) and 2v2 Teams (4P) ===
   const ownGroup = currentPlayer.group;
   const hadRemainingBefore =
     ownGroup !== null
@@ -107,20 +218,27 @@ export function evaluateTurn(
     foulReason = 'Falta: ninguna bola tocó banda tras el contacto';
   }
 
+  const winLabel = (idx: PlayerIndex): string => {
+    if (playerCount === 4) {
+      const team = players[idx].team ?? ((idx % 2) as 0 | 1);
+      return `Equipo ${team + 1}`;
+    }
+    return players[idx].name;
+  };
+
   // Handle 8-ball pocketed
   if (eightPocketed) {
     if (isBreakShot) {
-      // Friendly rule: 8-ball on break with foul loses; otherwise re-spot would be complex, win on clean break
       if (foul) {
         return {
-          nextTurn: opponent,
+          nextTurn: nextPlayerIdx,
           ballInHand: false,
           foul: true,
           foulReason,
-          winner: opponent,
+          winner: nextPlayerIdx,
           winReason: 'Falta al entronerar la bola 8 en el saque',
           scoredOwnBall: false,
-          message: `¡${players[opponent].name} gana!`,
+          message: `¡${winLabel(nextPlayerIdx)} gana!`,
         };
       }
       return {
@@ -131,7 +249,7 @@ export function evaluateTurn(
         winner: currentTurn,
         winReason: '¡Bola 8 limpia en el saque!',
         scoredOwnBall: true,
-        message: `¡${currentPlayer.name} gana!`,
+        message: `¡${winLabel(currentTurn)} gana!`,
       };
     }
 
@@ -145,7 +263,7 @@ export function evaluateTurn(
         winner: currentTurn,
         winReason: '¡Bola 8 entronerada legalmente!',
         scoredOwnBall: true,
-        message: `¡${currentPlayer.name} gana la partida!`,
+        message: `¡${winLabel(currentTurn)} gana la partida!`,
       };
     }
 
@@ -153,14 +271,14 @@ export function evaluateTurn(
       ? 'Falta al entronerar la bola 8'
       : 'Bola 8 entronerada antes de tiempo';
     return {
-      nextTurn: opponent,
+      nextTurn: nextPlayerIdx,
       ballInHand: false,
       foul: true,
       foulReason: reason,
-      winner: opponent,
+      winner: nextPlayerIdx,
       winReason: reason,
       scoredOwnBall: false,
-      message: `¡${players[opponent].name} gana! ${reason}.`,
+      message: `¡${winLabel(nextPlayerIdx)} gana! ${reason}.`,
     };
   }
 
@@ -185,7 +303,7 @@ export function evaluateTurn(
 
   if (foul) {
     return {
-      nextTurn: opponent,
+      nextTurn: nextPlayerIdx,
       ballInHand: true,
       foul: true,
       foulReason,
@@ -193,16 +311,17 @@ export function evaluateTurn(
       winReason: null,
       assignedGroup,
       scoredOwnBall: false,
-      message: `${foulReason}. Bola en mano para ${players[opponent].name}.`,
+      message: `${foulReason}. Bola en mano para ${players[nextPlayerIdx].name}.`,
     };
   }
 
   if (scoredOwnBall) {
+    const who = playerCount === 4 ? winLabel(currentTurn) : currentPlayer.name;
     const label =
       assignedGroup !== undefined
         ? assignedGroup.group === 'solid'
-          ? `¡${currentPlayer.name} juega con Lisas (1–7)!`
-          : `¡${currentPlayer.name} juega con Rayadas (9–15)!`
+          ? `¡${who} juega con Lisas (1–7)!`
+          : `¡${who} juega con Rayadas (9–15)!`
         : `¡Buen tiro! Sigue ${currentPlayer.name}.`;
     return {
       nextTurn: currentTurn,
@@ -218,7 +337,7 @@ export function evaluateTurn(
   }
 
   return {
-    nextTurn: opponent,
+    nextTurn: nextPlayerIdx,
     ballInHand: false,
     foul: false,
     foulReason: null,
@@ -226,6 +345,6 @@ export function evaluateTurn(
     winReason: null,
     assignedGroup,
     scoredOwnBall: false,
-    message: `Turno de ${players[opponent].name}.`,
+    message: `Turno de ${players[nextPlayerIdx].name}.`,
   };
 }

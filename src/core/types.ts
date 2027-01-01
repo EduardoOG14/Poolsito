@@ -1,7 +1,7 @@
 export type BallGroup = 'solid' | 'stripe';
 export type GameMode = 'vs-ai' | 'local' | 'practice';
 export type AIDifficulty = 'easy' | 'medium' | 'hard';
-export type PlayerIndex = 0 | 1;
+export type PlayerIndex = 0 | 1 | 2 | 3;
 
 export type GamePhase =
   | 'menu'
@@ -119,6 +119,10 @@ export interface PlayerState {
   name: string;
   group: BallGroup | null;
   isAI: boolean;
+  /** Team assignment for 4-player 2v2 local mode (0 = Team A, 1 = Team B) */
+  team?: 0 | 1;
+  /** Point score used in 3-player free-for-all local mode */
+  score?: number;
 }
 
 export interface TurnOutcome {
@@ -133,6 +137,8 @@ export interface TurnOutcome {
     group: BallGroup;
   };
   scoredOwnBall: boolean;
+  /** True in 3-player mode if the 8-ball was sunk early and must be respotted */
+  respotEight?: boolean;
   message: string;
 }
 

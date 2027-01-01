@@ -22,11 +22,11 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Corregido el recorte cuadrado del brillo en las estrellas doradas de liga (overflow visible en .league-meta y halo más suave en la silueta SVG).",
-    "Actualizadas las 3 estrellas de cada liga para reflejar torneos ganados (1.ª, 2.ª y 3.ª vez) y añadido 'Veces que has ganado el torneo' para el icono de trofeo.",
+    "Añadido selector de 2, 3 o 4 jugadores en modo Local (2J clásico 1v1, 3J todos contra todos por puntos con recolocación de bola 8 temprana, y 4J equipos 2 vs 2 alternados).",
+    "Corregido el recorte cuadrado del brillo en las estrellas doradas de liga.",
+    "Actualizadas las 3 estrellas de cada liga para reflejar torneos ganados (1.ª, 2.ª y 3.ª vez) y añadido 'Veces que has ganado el torneo' para el trofeo.",
     "Mejorada la aleatoriedad del primer saque: triángulo barajado oficial y dispersión caótica en apertura.",
-    "Corregida la sensación de bolas montadas sobre la banda (0 px de penetración y sombras enmascaradas al tapete).",
-    "Convertido el menú de 10 Ligas en un carrusel horizontal con ilustraciones propias para cada bar y arena."
+    "Corregida la sensación de bolas montadas sobre la banda (0 px de penetración y sombras enmascaradas al tapete)."
   ],
   "agents_involved": [
     "Antigravity"

@@ -49,7 +49,8 @@ export interface GameSnapshot {
   phase: GamePhase;
   mode: GameMode;
   difficulty: AIDifficulty;
-  players: [PlayerState, PlayerState];
+  localPlayerCount: 2 | 3 | 4;
+  players: PlayerState[];
   currentTurn: PlayerIndex;
   balls: Ball[];
   power: number;
@@ -86,10 +87,11 @@ export class PoolGameEngine {
 
   private phase: GamePhase = 'menu';
   private mode: GameMode = 'vs-ai';
+  private localPlayerCount: 2 | 3 | 4 = 2;
   private difficulty: AIDifficulty = 'medium';
   private activeLeague: League | null = null;
   private activeRound = 0;
-  private players: [PlayerState, PlayerState] = [
+  private players: PlayerState[] = [
     { name: 'Jugador 1', group: null, isAI: false },
     { name: 'IA Media', group: null, isAI: true },
   ];
@@ -189,6 +191,7 @@ export class PoolGameEngine {
     mode: GameMode,
     difficulty: AIDifficulty,
     league: League | null = null,
+    localCount: 2 | 3 | 4 = this.localPlayerCount,
   ): void {
     if (this.aiTimer !== null) {
       clearTimeout(this.aiTimer);
@@ -196,6 +199,9 @@ export class PoolGameEngine {
     }
 
     this.mode = mode;
+    if (mode === 'local') {
+      this.localPlayerCount = localCount;
+    }
     this.activeLeague = mode === 'vs-ai' ? league : null;
     this.activeRound = this.activeLeague
       ? this.progress.getLeagueRound(this.activeLeague.id)
@@ -210,21 +216,37 @@ export class PoolGameEngine {
           ? 'IA Difícil'
           : 'IA Media';
 
-    this.players =
-      mode === 'vs-ai'
-        ? [
-            { name: pName, group: null, isAI: false },
-            { name: aiLabel, group: null, isAI: true },
-          ]
-        : mode === 'local'
-          ? [
-              { name: pName, group: null, isAI: false },
-              { name: 'Jugador 2', group: null, isAI: false },
-            ]
-          : [
-              { name: pName, group: null, isAI: false },
-              { name: 'Práctica', group: null, isAI: false },
-            ];
+    if (mode === 'vs-ai') {
+      this.players = [
+        { name: pName, group: null, isAI: false },
+        { name: aiLabel, group: null, isAI: true },
+      ];
+    } else if (mode === 'local') {
+      if (this.localPlayerCount === 3) {
+        this.players = [
+          { name: pName, group: null, isAI: false, score: 0 },
+          { name: 'Jugador 2', group: null, isAI: false, score: 0 },
+          { name: 'Jugador 3', group: null, isAI: false, score: 0 },
+        ];
+      } else if (this.localPlayerCount === 4) {
+        this.players = [
+          { name: pName, group: null, isAI: false, team: 0 },
+          { name: 'Jugador 2', group: null, isAI: false, team: 1 },
+          { name: 'Jugador 3', group: null, isAI: false, team: 0 },
+          { name: 'Jugador 4', group: null, isAI: false, team: 1 },
+        ];
+      } else {
+        this.players = [
+          { name: pName, group: null, isAI: false },
+          { name: 'Jugador 2', group: null, isAI: false },
+        ];
+      }
+    } else {
+      this.players = [
+        { name: pName, group: null, isAI: false },
+        { name: 'Práctica', group: null, isAI: false },
+      ];
+    }
 
     this.balls = createRack(TABLE_CONFIG);
     this.currentTurn = 0;
@@ -757,11 +779,32 @@ export class PoolGameEngine {
       ).length;
     }
 
+    // 3-player points mode scoring
+    if (this.mode === 'local' && this.players.length === 3 && !outcome.foul) {
+      const shooter = this.players[this.currentTurn];
+      const objCount = this.telemetry.pocketedBallIds.filter((id) => id !== 8).length;
+      const eightBonus = this.telemetry.pocketedBallIds.includes(8) && outcome.winner !== null ? 3 : 0;
+      shooter.score = (shooter.score ?? 0) + objCount + eightBonus;
+    }
+
+    // Early 8-ball respot in 3-player free-for-all mode
+    if (outcome.respotEight) {
+      this.respotEightBall();
+    }
+
     if (outcome.assignedGroup) {
       const { player, group } = outcome.assignedGroup;
-      const other: PlayerIndex = player === 0 ? 1 : 0;
-      this.players[player].group = group;
-      this.players[other].group = group === 'solid' ? 'stripe' : 'solid';
+      const oppGroup = group === 'solid' ? 'stripe' : 'solid';
+      if (this.players.length === 4) {
+        const myTeam = this.players[player].team ?? ((player % 2) as 0 | 1);
+        for (const p of this.players) {
+          p.group = p.team === myTeam ? group : oppGroup;
+        }
+      } else {
+        const other = player === 0 ? 1 : 0;
+        this.players[player].group = group;
+        this.players[other].group = oppGroup;
+      }
     }
 
     if (this.isBreakShot) {
@@ -784,9 +827,13 @@ export class PoolGameEngine {
       this.suspendedPhase = null;
       this.phase = 'game-over';
       this.sound.playWin();
+      const recordedWinner: PlayerIndex =
+        this.mode === 'local' && this.players.length === 4
+          ? ((outcome.winner % 2) as PlayerIndex)
+          : outcome.winner;
       this.rewards = this.progress.recordMatch(
         this.mode,
-        outcome.winner,
+        recordedWinner,
         outcome.winReason ?? '',
         this.shotsTaken,
         this.ballsPocketedByP1,
@@ -804,11 +851,15 @@ export class PoolGameEngine {
       const nextP = this.players[this.currentTurn];
       const subtitle = outcome.ballInHand
         ? 'Bola en mano'
-        : nextP.group === 'solid'
-          ? 'Lisas (1–7)'
-          : nextP.group === 'stripe'
-            ? 'Rayadas (9–15)'
-            : 'Mesa abierta';
+        : this.players.length === 3
+          ? `Libre · ${nextP.score ?? 0} pts`
+          : this.players.length === 4
+            ? `Equipo ${(nextP.team ?? (this.currentTurn % 2)) + 1}`
+            : nextP.group === 'solid'
+              ? 'Lisas (1–7)'
+              : nextP.group === 'stripe'
+                ? 'Rayadas (9–15)'
+                : 'Mesa abierta';
       this.pushTurnBanner(this.currentTurn, subtitle);
     }
 
@@ -858,6 +909,46 @@ export class PoolGameEngine {
     }
 
     this.emitSnapshot();
+  }
+
+  private respotEightBall(): void {
+    const eight = this.balls.find((b) => b.id === 8);
+    if (!eight) return;
+    const candidates: Vec2[] = [
+      { x: TABLE_CONFIG.footSpot.x, y: TABLE_CONFIG.footSpot.y },
+      { x: TABLE_CONFIG.playWidth * 0.5, y: TABLE_CONFIG.playHeight * 0.5 },
+      { x: TABLE_CONFIG.footSpot.x - 32, y: TABLE_CONFIG.footSpot.y },
+      { x: TABLE_CONFIG.footSpot.x + 32, y: TABLE_CONFIG.footSpot.y },
+      { x: TABLE_CONFIG.footSpot.x, y: TABLE_CONFIG.footSpot.y - 36 },
+      { x: TABLE_CONFIG.footSpot.x, y: TABLE_CONFIG.footSpot.y + 36 },
+    ];
+    for (const c of candidates) {
+      const clear = this.balls.every(
+        (b) =>
+          b.id === 8 ||
+          b.pocketed ||
+          Math.hypot(b.x - c.x, b.y - c.y) >= b.radius * 2.1,
+      );
+      if (clear) {
+        eight.x = c.x;
+        eight.y = c.y;
+        eight.vx = 0;
+        eight.vy = 0;
+        eight.pocketed = false;
+        eight.pocketAnim = 0;
+        eight.pocketedBy = undefined;
+        eight.pocketOrder = undefined;
+        return;
+      }
+    }
+    eight.x = TABLE_CONFIG.footSpot.x;
+    eight.y = TABLE_CONFIG.footSpot.y;
+    eight.vx = 0;
+    eight.vy = 0;
+    eight.pocketed = false;
+    eight.pocketAnim = 0;
+    eight.pocketedBy = undefined;
+    eight.pocketOrder = undefined;
   }
 
   private placeCueBallForAI(): void {
@@ -993,7 +1084,7 @@ export class PoolGameEngine {
       seq: this.turnBannerSeq,
       title: `Turno de ${p.name}`,
       subtitle,
-      variant: p.isAI ? 'ai' : playerIdx === 0 ? 'p0' : 'p1',
+      variant: p.isAI ? 'ai' : playerIdx % 2 === 0 ? 'p0' : 'p1',
     };
   }
 
@@ -1002,10 +1093,8 @@ export class PoolGameEngine {
       phase: this.phase,
       mode: this.mode,
       difficulty: this.difficulty,
-      players: [
-        { ...this.players[0] },
-        { ...this.players[1] },
-      ],
+      localPlayerCount: this.localPlayerCount,
+      players: this.players.map((p) => ({ ...p })),
       currentTurn: this.currentTurn,
       balls: this.balls,
       power: this.power,

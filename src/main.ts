@@ -39,6 +39,8 @@ app.innerHTML = `
         <div class="ball-dots" id="p0-dots"></div>
       </div>
 
+      <div class="multi-chips hidden" id="multi-chips"></div>
+
       <div class="center-status">
         <div class="status-msg" id="status-msg">Poolsito</div>
       </div>
@@ -230,12 +232,30 @@ app.innerHTML = `
                 <span>10 Ligas</span>
               </button>
               <button class="choice-btn" data-mode="local">
-                <strong>LOCAL 2J</strong>
-                <span>Mismo equipo</span>
+                <strong>LOCAL</strong>
+                <span>2 a 4 jugadores</span>
               </button>
               <button class="choice-btn" data-mode="practice">
                 <strong>PRÁCTICA</strong>
                 <span>Sin faltas</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="local-count-wrap hidden" id="local-count-wrap">
+            <div class="section-title">Jugadores en local</div>
+            <div class="mode-grid" id="local-count-grid">
+              <button class="choice-btn selected" data-count="2">
+                <strong>2 J</strong>
+                <span>1 vs 1</span>
+              </button>
+              <button class="choice-btn" data-count="3">
+                <strong>3 J</strong>
+                <span>Todos contra todos</span>
+              </button>
+              <button class="choice-btn" data-count="4">
+                <strong>4 J</strong>
+                <span>Equipos 2 vs 2</span>
               </button>
             </div>
           </div>
@@ -405,6 +425,8 @@ const controlRail = document.getElementById('control-rail') as HTMLElement;
 const statusMsg = document.getElementById('status-msg') as HTMLElement;
 const p0Chip = document.getElementById('p0-chip') as HTMLElement;
 const p1Chip = document.getElementById('p1-chip') as HTMLElement;
+const multiChips = document.getElementById('multi-chips') as HTMLElement;
+const localCountWrap = document.getElementById('local-count-wrap') as HTMLElement;
 const p0Name = document.getElementById('p0-name') as HTMLElement;
 const p1Name = document.getElementById('p1-name') as HTMLElement;
 const p0Group = document.getElementById('p0-group') as HTMLElement;
@@ -481,6 +503,7 @@ let shopFeedbackTimer: number | null = null;
 
 const progress = new ProgressStore();
 let selectedMode: GameMode = 'vs-ai';
+let selectedLocalCount: 2 | 3 | 4 = 2;
 let selectedDifficulty: AIDifficulty = 'medium';
 let selectedLeague: League = LEAGUES[0];
 
@@ -688,13 +711,28 @@ document.querySelectorAll('#mode-grid .choice-btn').forEach((btn) => {
     document
       .querySelectorAll('#mode-grid .choice-btn')
       .forEach((b) => b.classList.toggle('selected', b === btn));
+    localCountWrap.classList.toggle('hidden', mode !== 'local');
 
     if (mode === 'vs-ai') {
       btnPlay.textContent = 'Elegir Liga';
       showMenuView('leagues');
       return;
     }
-    btnPlay.textContent = 'Iniciar Partida';
+    btnPlay.textContent =
+      mode === 'local' ? `Iniciar Local (${selectedLocalCount}J)` : 'Iniciar Partida';
+  });
+});
+
+document.querySelectorAll('#local-count-grid .choice-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const count = Number(btn.getAttribute('data-count')) as 2 | 3 | 4;
+    selectedLocalCount = count;
+    document
+      .querySelectorAll('#local-count-grid .choice-btn')
+      .forEach((b) => b.classList.toggle('selected', b === btn));
+    if (selectedMode === 'local') {
+      btnPlay.textContent = `Iniciar Local (${selectedLocalCount}J)`;
+    }
   });
 });
 
@@ -925,7 +963,12 @@ btnPlay.addEventListener('click', () => {
     showMenuView('leagues');
     return;
   }
-  engine.startMatch(selectedMode, selectedDifficulty, null);
+  engine.startMatch(
+    selectedMode,
+    selectedDifficulty,
+    null,
+    selectedMode === 'local' ? selectedLocalCount : 2,
+  );
 });
 
 btnMenu.addEventListener('click', () => {
@@ -943,6 +986,7 @@ btnGoRematch.addEventListener('click', () => {
     selectedMode,
     selectedDifficulty,
     selectedMode === 'vs-ai' ? selectedLeague : null,
+    selectedMode === 'local' ? selectedLocalCount : 2,
   );
 });
 
@@ -1048,8 +1092,12 @@ function renderHUD(snap: GameSnapshot): void {
     snap.mode === 'practice' && snap.phase !== 'menu' ? 'inline-block' : 'none';
   btnMute.textContent = snap.muted ? '🔇' : '🔊';
 
-  p0Name.textContent = snap.players[0].name;
-  p1Name.textContent = snap.players[1].name;
+  const isThreeLocal = snap.mode === 'local' && snap.players.length === 3;
+  const isFourLocal = snap.mode === 'local' && snap.players.length === 4;
+
+  p0Chip.classList.toggle('hidden', isThreeLocal);
+  p1Chip.classList.toggle('hidden', isThreeLocal);
+  multiChips.classList.toggle('hidden', !isThreeLocal);
 
   const groupLabel = (g: 'solid' | 'stripe' | null, isPractice: boolean): string => {
     if (isPractice) return 'Libre';
@@ -1058,14 +1106,35 @@ function renderHUD(snap: GameSnapshot): void {
     return 'Mesa abierta';
   };
 
-  p0Group.textContent = groupLabel(snap.players[0].group, snap.mode === 'practice');
-  p1Group.textContent = groupLabel(snap.players[1].group, snap.mode === 'practice');
-
-  p0Chip.classList.toggle('active', snap.phase !== 'menu' && snap.currentTurn === 0);
-  p1Chip.classList.toggle('active', snap.phase !== 'menu' && snap.currentTurn === 1);
-
-  renderBallDots(p0Dots, snap, 0);
-  renderBallDots(p1Dots, snap, 1);
+  if (isThreeLocal) {
+    multiChips.innerHTML = '';
+    snap.players.forEach((pl, idx) => {
+      const chip = document.createElement('div');
+      chip.className = `multi-chip${snap.phase !== 'menu' && snap.currentTurn === idx ? ' active' : ''}`;
+      chip.innerHTML = `<strong>${pl.name}</strong><span>${pl.score ?? 0} pts</span>`;
+      multiChips.appendChild(chip);
+    });
+  } else if (isFourLocal) {
+    const activeTeam = snap.players[snap.currentTurn]?.team ?? ((snap.currentTurn % 2) as 0 | 1);
+    const activeName = snap.players[snap.currentTurn]?.name ?? '';
+    p0Name.textContent = `Eq. 1 · ${snap.players[0].name.split(' ')[0]} & J3`;
+    p1Name.textContent = `Eq. 2 · J2 & J4`;
+    p0Group.textContent = `${activeTeam === 0 ? `▸ ${activeName} · ` : ''}${groupLabel(snap.players[0].group, false)}`;
+    p1Group.textContent = `${activeTeam === 1 ? `▸ ${activeName} · ` : ''}${groupLabel(snap.players[1].group, false)}`;
+    p0Chip.classList.toggle('active', snap.phase !== 'menu' && activeTeam === 0);
+    p1Chip.classList.toggle('active', snap.phase !== 'menu' && activeTeam === 1);
+    renderBallDots(p0Dots, snap, 0);
+    renderBallDots(p1Dots, snap, 1);
+  } else {
+    p0Name.textContent = snap.players[0].name;
+    p1Name.textContent = snap.players[1].name;
+    p0Group.textContent = groupLabel(snap.players[0].group, snap.mode === 'practice');
+    p1Group.textContent = groupLabel(snap.players[1].group, snap.mode === 'practice');
+    p0Chip.classList.toggle('active', snap.phase !== 'menu' && snap.currentTurn === 0);
+    p1Chip.classList.toggle('active', snap.phase !== 'menu' && snap.currentTurn === 1);
+    renderBallDots(p0Dots, snap, 0);
+    renderBallDots(p1Dots, snap, 1);
+  }
 
   statusMsg.textContent = snap.message;
   statusMsg.classList.toggle('foul', snap.foul);
@@ -1112,6 +1181,23 @@ function renderHUD(snap: GameSnapshot): void {
       titleEl.textContent = 'Eliminado (0/3)';
       reasonEl.textContent = `${winnerName} te sacó de ${snap.activeLeague.name}`;
       btnGoRematch.textContent = 'Reintentar Torneo';
+    } else if (snap.mode === 'local' && snap.players.length === 4 && snap.winner !== null) {
+      const winTeam = snap.players[snap.winner].team ?? ((snap.winner % 2) as 0 | 1);
+      const teamMembers = snap.players
+        .filter((p) => p.team === winTeam)
+        .map((p) => p.name)
+        .join(' & ');
+      titleEl.textContent = `¡Equipo ${winTeam + 1} gana!`;
+      reasonEl.textContent = `${teamMembers} · ${snap.winReason ?? ''}`;
+      btnGoRematch.textContent = 'Revancha';
+    } else if (snap.mode === 'local' && snap.players.length === 3) {
+      const ranking = [...snap.players]
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+        .map((p, i) => `${i + 1}.º ${p.name} (${p.score ?? 0} pts)`)
+        .join(' · ');
+      titleEl.textContent = `¡${winnerName} gana!`;
+      reasonEl.textContent = ranking;
+      btnGoRematch.textContent = 'Revancha';
     } else {
       titleEl.textContent = `¡${winnerName} gana!`;
       reasonEl.textContent = snap.winReason ?? '';
