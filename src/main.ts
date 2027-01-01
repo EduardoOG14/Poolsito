@@ -121,6 +121,11 @@ app.innerHTML = `
                   <stop offset="64%" stop-color="#3b2217" />
                   <stop offset="100%" stop-color="#1e110c" />
                 </linearGradient>
+                <linearGradient id="tourney-star-gold" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#ffd84d" />
+                  <stop offset="58%" stop-color="#f5b800" />
+                  <stop offset="100%" stop-color="#d99b00" />
+                </linearGradient>
                 <filter id="cue-x-shadow" x="-25%" y="-25%" width="150%" height="150%">
                   <feDropShadow dx="0" dy="1.8" stdDeviation="1.4" flood-color="#000000" flood-opacity="0.55" />
                 </filter>
@@ -777,7 +782,11 @@ function renderMenuData(): void {
 
     const pipsHtml = Array.from({ length: TOURNAMENT_WINS_REQUIRED }, (_, i) => {
       const done = i < curRound;
-      return `<span class="tourney-pip${done ? ' done' : ''}"></span>`;
+      return `<span class="tourney-star${done ? ' done' : ''}" aria-hidden="true">
+        <svg viewBox="0 0 24 24" class="tourney-star-svg">
+          <path d="M12 2.4l2.92 5.92 6.53.95-4.73 4.6 1.12 6.51L12 17.3l-5.84 3.08 1.12-6.51-4.73-4.6 6.53-.95L12 2.4z" />
+        </svg>
+      </span>`;
     }).join('');
 
     const card = document.createElement('button');

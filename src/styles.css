@@ -1314,21 +1314,43 @@ body,
 .tourney-pips {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
-.tourney-pip {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(226, 181, 90, 0.45);
+.tourney-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.72));
 }
 
-.tourney-pip.done {
-  background: var(--accent-gold);
-  border-color: #fff2b2;
-  box-shadow: 0 0 6px rgba(245, 184, 0, 0.7);
+.tourney-star-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.tourney-star-svg path {
+  fill: rgba(7, 14, 11, 0.85);
+  stroke: rgba(226, 181, 90, 0.42);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+  transition: fill 0.18s ease, stroke 0.18s ease;
+}
+
+.tourney-star.done {
+  filter:
+    drop-shadow(0 1.5px 0 #9c6f00)
+    drop-shadow(0 0 6px rgba(245, 184, 0, 0.55));
+}
+
+.tourney-star.done .tourney-star-svg path {
+  fill: url(#tourney-star-gold);
+  stroke: #fff1b8;
+  stroke-width: 1.4;
 }
 
 .league-reward {

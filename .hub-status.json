@@ -22,10 +22,10 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Convertido el menú de 10 Ligas en un carrusel horizontal con flechas, rueda y soporte táctil, con ilustraciones propias para cada bar/arena desde Bar El Rincón Oxidado hasta Torneo Mundial Poolsito.",
+    "Reemplazados los 3 puntos de progreso de cada liga por 3 estrellas 2.5D con contenedor vacío y relleno dorado a juego con los botones principales.",
+    "Convertido el menú de 10 Ligas en un carrusel horizontal con flechas, rueda y soporte táctil, con ilustraciones propias para cada bar/arena.",
     "Pulido el desgaste orgánico de Rincón Oxidado (manchas de cerveza irregulares, desgarros con fibras deshilachadas y puntadas de cordel, cinta gris tejida, muescas astilladas, quemadura de cigarro y aros oxidados).",
     "Creadas 10 mesas temáticas únicas por liga, desbloqueables para Local 2J y Práctica al ganar cada torneo.",
-    "Convertida cada una de las 10 Ligas en un torneo eliminatorio de 3 victorias seguidas (Cuartos → Semifinal → Final) con 30 retadores temáticos.",
     "Añadido botón verde esmeralda REANUDAR, tipografía Rye dorada en POOLSITO, tacos 2.5D reales, sonidos .wav y pivote táctil."
   ],
   "agents_involved": [
