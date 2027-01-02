@@ -274,10 +274,7 @@ app.innerHTML = `
         <!-- VIEW: LEAGUES (10 Progressive Leagues Horizontal Bar Carousel) -->
         <div class="menu-view hidden" id="view-leagues">
           <div class="leagues-header-row">
-            <div class="leagues-header-left">
-              <div class="section-title" style="margin:0;">Ligas de Pool (1–10)</div>
-              <span class="leagues-legend">🏆 Veces que has ganado el torneo</span>
-            </div>
+            <div class="section-title" style="margin:0;">Ligas de Pool (1–10)</div>
             <span class="leagues-progress-pill" id="leagues-progress-pill">1/10 desbloqueadas</span>
           </div>
           <div class="leagues-carousel-shell">
@@ -819,7 +816,6 @@ function renderMenuData(): void {
     const curRival = league.rivals[curRound] ?? league.rivals[0];
     const roundLabel = TOURNAMENT_ROUND_LABELS[curRound] ?? 'Ronda';
     const isSelected = selectedLeague.id === league.id;
-    const skillPct = Math.round(league.aiSkill * 100);
 
     const starsEarned = Math.min(TOURNAMENT_WINS_REQUIRED, winsCount);
     const pipsHtml = Array.from({ length: TOURNAMENT_WINS_REQUIRED }, (_, i) => {
@@ -842,8 +838,7 @@ function renderMenuData(): void {
           ${league.tier}
         </div>
         <div class="league-art-top-right">
-          ${winsCount > 0 ? `<span class="league-won-badge" title="Veces que has ganado el torneo" aria-label="Veces que has ganado el torneo: ${winsCount}" data-tooltip="Veces que has ganado el torneo">🏆 ${winsCount}</span>` : ''}
-          <span class="league-ia-badge">IA ${skillPct}%</span>
+          ${winsCount > 0 ? `<span class="league-won-badge" aria-label="Veces que has ganado el torneo: ${winsCount}">🏆 ${winsCount}</span><span class="league-won-caption">Veces que has ganado el torneo</span>` : ''}
         </div>
         ${locked ? '<div class="league-lock-overlay"><span class="league-lock-chip">🔒 Bloqueada</span></div>' : ''}
       </div>

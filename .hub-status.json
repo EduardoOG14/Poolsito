@@ -22,10 +22,10 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Reducida un 5% la fricción de las bolas (ROLLING_FRICTION 155 → 147, LINEAR_DAMPING 0.9978 → 0.9979) para un deslizamiento ligeramente más fluido.",
+    "Eliminado el porcentaje de IA de las tarjetas de liga y dejado el cartel 'Veces que has ganado el torneo' persistente únicamente sobre la foto del bar.",
+    "Reducida un 5% la fricción de las bolas (ROLLING_FRICTION 155 → 147, LINEAR_DAMPING 0.9978 → 0.9979).",
     "Añadido selector de 2, 3 o 4 jugadores en modo Local (1v1, 3J todos contra todos por puntos y 4J equipos 2 vs 2).",
-    "Corregido el recorte cuadrado del brillo en las estrellas doradas de liga.",
-    "Actualizadas las 3 estrellas de cada liga para reflejar torneos ganados (1.ª, 2.ª y 3.ª vez) y añadido 'Veces que has ganado el torneo' para el trofeo.",
+    "Corregido el brillo de las 3 estrellas doradas de liga (torneos ganados 1.ª, 2.ª y 3.ª vez).",
     "Mejorada la aleatoriedad del primer saque y corregida la contención de bolas/sombras en las bandas."
   ],
   "agents_involved": [
