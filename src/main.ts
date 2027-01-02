@@ -838,7 +838,7 @@ function renderMenuData(): void {
           ${league.tier}
         </div>
         <div class="league-art-top-right">
-          ${winsCount > 0 ? `<span class="league-won-badge" aria-label="Veces que has ganado el torneo: ${winsCount}">🏆 ${winsCount}</span><span class="league-won-caption">Veces que has ganado el torneo</span>` : ''}
+          ${winsCount > 0 ? `<span class="league-won-badge" aria-label="Veces que has ganado el torneo: ${winsCount}"><span class="league-won-count">🏆 ${winsCount}</span><span class="league-won-text">Veces que has ganado el torneo</span></span>` : ''}
         </div>
         ${locked ? '<div class="league-lock-overlay"><span class="league-lock-chip">🔒 Bloqueada</span></div>' : ''}
       </div>
