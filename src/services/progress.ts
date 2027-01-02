@@ -500,7 +500,6 @@ export class ProgressStore {
         },
         history: Array.isArray(parsed.history) ? parsed.history : [],
       };
-      };
     } catch {
       return createDefaultProgress();
     }
