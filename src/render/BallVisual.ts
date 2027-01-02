@@ -49,7 +49,7 @@ export class BallVisual {
   private colorHex: number;
   private baseColorHex = 0xf2e6c9;
   private cueDotColorHex = 0x9f2a2b;
-  private skinStyle: 'classic' | 'wood' = 'classic';
+  private skinStyle: 'classic' | 'wood' | 'holed' = 'classic';
   private activeSkinId: string | null = null;
   private readonly isStripe: boolean;
   private readonly radius: number;
@@ -242,6 +242,9 @@ export class BallVisual {
         );
         g.fill({ color: this.cueDotColorHex, alpha: Math.min(0.92, 0.35 + pz * 0.6) });
       }
+      if (this.skinStyle === 'holed') {
+        this.drawPerforatedHoles(g, ball, r);
+      }
       return;
     }
 
@@ -257,11 +260,77 @@ export class BallVisual {
       }
     }
 
+    // Drilled 3D holes scattered around the sphere (never obscuring the number badges at ±Z!)
+    if (this.skinStyle === 'holed') {
+      this.drawPerforatedHoles(g, ball, r);
+    }
+
     // Project both opposite number badges (+Z and -Z poles)
     const [px, py, pz] = quatRotateVec(ball.quat, 0, 0, 1);
     const [ux, uy] = quatRotateVec(ball.quat, 1, 0, 0);
     this.updateBadge(this.badgeA, px, py, pz, ux, uy, r);
     this.updateBadge(this.badgeB, -px, -py, -pz, -ux, -uy, r);
+  }
+
+  /** Draws 3D recessed drilled holes rotating realistically across the ball surface */
+  private drawPerforatedHoles(g: Graphics, ball: Ball, r: number): void {
+    // 10 unit vectors arranged around the sphere avoiding the ±Z number badges
+    const holes: Array<[number, number, number, number]> = [
+      [0.64, 0.44, 0.63, 0.17],
+      [-0.62, 0.48, 0.62, 0.15],
+      [0.52, -0.58, 0.63, 0.16],
+      [-0.58, -0.50, 0.64, 0.14],
+      [0.98, 0.10, 0.16, 0.16],
+      [-0.97, -0.14, 0.18, 0.15],
+      [0.10, 0.96, 0.24, 0.16],
+      [-0.12, -0.96, 0.22, 0.15],
+      [0.66, -0.45, -0.60, 0.16],
+      [-0.64, 0.46, -0.62, 0.17],
+      [0.54, 0.58, -0.61, 0.14],
+      [-0.56, -0.56, -0.61, 0.16],
+    ];
+
+    for (const [hx, hy, hz, sizeRatio] of holes) {
+      const [px, py, pz] = quatRotateVec(ball.quat, hx, hy, hz);
+      if (pz <= 0.12) continue;
+
+      const cx = px * r;
+      const cy = py * r;
+      const ang = Math.atan2(py, px);
+      const majorR = r * sizeRatio;
+      const minorR = majorR * (0.28 + 0.72 * pz);
+
+      // Build rotated ellipse helper using Graphics path aligned to sphere normal foreshortening
+      const traceHole = (ox: number, oy: number, rx: number, ry: number) => {
+        const steps = 14;
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+        for (let i = 0; i <= steps; i++) {
+          const t = (i / steps) * Math.PI * 2;
+          const lx = Math.cos(t) * ry; // foreshortened radially toward sphere rim
+          const ly = Math.sin(t) * rx; // full width tangentially
+          const wx = cx + ox + lx * ca - ly * sa;
+          const wy = cy + oy + lx * sa + ly * ca;
+          if (i === 0) g.moveTo(wx, wy);
+          else g.lineTo(wx, wy);
+        }
+        g.closePath();
+      };
+
+      const alpha = Math.min(1, (pz - 0.12) * 2.2);
+
+      // Outer chamfered bright rim catching overhead light
+      traceHole(0, 0, majorR + 0.9, minorR + 0.8);
+      g.fill({ color: 0xffffff, alpha: 0.24 * alpha });
+
+      // Inner recessed shadowed cavity wall
+      traceHole(0, 0, majorR, minorR);
+      g.fill({ color: 0x1a1514, alpha: 0.88 * alpha });
+
+      // Deep dark hollow bottom shifted subtly toward bottom-right (true hole depth!)
+      traceHole(0.45 * pz, 0.55 * pz, majorR * 0.72, minorR * 0.72);
+      g.fill({ color: 0x050507, alpha: 0.96 * alpha });
+    }
   }
 
   /** Draws subtle organic wood grain fibers rotating in 3D with the sphere */

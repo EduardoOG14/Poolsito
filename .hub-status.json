@@ -22,11 +22,11 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Elevado el realismo de bolas y tacos: iluminación esférica 128x128 con reflejo suave de lámpara, rebote del paño, sombra de peso más densa, y tacos 3x con suela multicapa, pad de fibra, arce ojo de pájaro, anillos railroad y empuñadura real.",
+    "Añadidos 3 nuevos artículos en TIENDA: mesa Pizarra Grafito (negro con gris, 220), palo Carbón Naranja (negro con naranja, 200) y bolas Perforadas con agujeros 3D (240).",
+    "Elevado el realismo de bolas y tacos (sombreado 128x128 con reflejo de lámpara, rebote del paño y tacos 3x con detalles reales).",
     "Ocultados los tapetes exclusivos de torneos en TIENDA (solo artículos comprables).",
-    "Dejadas Marfil Vintage como bolas por defecto y creado el set Madera Tallada (180 monedas) con veta 3D, stickers y 3 cortes tallados en las rayadas.",
-    "Separado el menú MI EQUIPO (equipar mesas, palos y bolas desbloqueados) de TIENDA.",
-    "Añadido selector de 2, 3 o 4 jugadores en modo Local y reducida un 5% la fricción de las bolas."
+    "Dejadas Marfil Vintage como bolas por defecto y creado el set Madera Tallada (180 monedas) con veta 3D, stickers y 3 cortes tallados.",
+    "Separado el menú MI EQUIPO de TIENDA y añadido selector de 2, 3 o 4 jugadores en modo Local."
   ],
   "agents_involved": [
     "Antigravity"

@@ -1006,6 +1006,34 @@ body,
   z-index: 1;
 }
 
+.mini-ball-swatch.holed i {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #2a2420 0%, #050507 75%);
+  box-shadow: 0 0 0 0.6px rgba(255, 255, 255, 0.25);
+}
+
+.mini-hole-a {
+  width: 4px;
+  height: 4px;
+  left: 2.5px;
+  top: 3px;
+}
+
+.mini-hole-b {
+  width: 3.2px;
+  height: 3.2px;
+  right: 2.2px;
+  bottom: 3.2px;
+}
+
+.mini-hole-c {
+  width: 2.8px;
+  height: 2.8px;
+  right: 3px;
+  top: 2px;
+}
+
 .shop-empty {
   grid-column: 1 / -1;
   text-align: center;

@@ -183,16 +183,16 @@ export interface MatchResult {
   timestamp: number;
 }
 
-export type CueSkinId = 'classic-maple' | 'club-teal' | 'obsidian-gold';
-export type BallSkinId = 'vintage-cream' | 'carved-wood';
+export type CueSkinId = 'classic-maple' | 'club-teal' | 'obsidian-gold' | 'carbon-orange';
+export type BallSkinId = 'vintage-cream' | 'carved-wood' | 'swiss-holes';
 export type AimGuideMode = 'full' | 'short' | 'off';
 
 export interface BallSkin {
   id: BallSkinId;
   name: string;
   description: string;
-  /** Rendering style: classic resin balls or carved wood with sticker numbers */
-  style?: 'classic' | 'wood';
+  /** Rendering style: classic resin balls, carved wood, or perforated holed balls */
+  style?: 'classic' | 'wood' | 'holed';
   /** Base resin color for white/stripe caps and cue ball */
   baseColor: string;
   /** Pro-Cup spin dots on the cue ball */
@@ -258,6 +258,7 @@ export type FeltThemeId =
   | 'classic-green'
   | 'tournament-blue'
   | 'burgundy-red'
+  | 'slate-obsidian'
   | 'league-1-rusty'
   | 'league-2-cantina'
   | 'league-3-tasca'

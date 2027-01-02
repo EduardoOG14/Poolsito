@@ -779,6 +779,19 @@ function buildBallSwatchHtml(skin: BallSkin): string {
     return `<div class="ball-set-preview">${dots}</div>`;
   }
 
+  if (skin.style === 'holed') {
+    const sampleIds = [0, 1, 2, 3, 8];
+    const dots = sampleIds
+      .map((id) => {
+        if (id === 0) {
+          return `<span class="mini-ball-swatch holed" style="background:${skin.baseColor};"><i class="mini-hole-a"></i><i class="mini-hole-b"></i><i class="mini-hole-c"></i></span>`;
+        }
+        return `<span class="mini-ball-swatch holed" style="background:${skin.colors[id]};"><i class="mini-hole-a"></i><i class="mini-hole-b"></i><i class="mini-hole-c"></i></span>`;
+      })
+      .join('');
+    return `<div class="ball-set-preview">${dots}</div>`;
+  }
+
   const sampleIds = [0, 1, 2, 3, 8];
   const dots = sampleIds
     .map((id) => {
