@@ -22,11 +22,11 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Ocultados los tapetes exclusivos de torneos en TIENDA (solo aparecen artículos comprables; los de liga se siguen desbloqueando y equipando desde MI EQUIPO al ganar cada torneo).",
+    "Suavizado el brillo especular de las bolas a un acabado satinado cálido acorde a la estética de salón vintage (y más mate en el set Madera Tallada).",
+    "Ocultados los tapetes exclusivos de torneos en TIENDA (solo aparecen artículos comprables).",
     "Dejadas Marfil Vintage como bolas por defecto y creado el set Madera Tallada (180 monedas) con veta 3D, stickers y 3 cortes tallados en las rayadas.",
     "Separado el menú MI EQUIPO (equipar mesas, palos y bolas desbloqueados) de TIENDA.",
-    "Fusionados el contador de trofeos y el texto 'Veces que has ganado el torneo' en un solo cartel superior sobre la foto del bar.",
-    "Añadido selector de 2, 3 o 4 jugadores en modo Local y reducida un 5% la fricción de las bolas."
+    "Fusionados el contador de trofeos y el texto 'Veces que has ganado el torneo' en un solo cartel superior sobre la foto del bar."
   ],
   "agents_involved": [
     "Antigravity"

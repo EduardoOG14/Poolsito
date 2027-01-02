@@ -574,7 +574,7 @@ export function createBallOverlayTexture(diameter = 64): Texture {
   const ctx = canvas.getContext('2d')!;
   const r = diameter * 0.5;
 
-  // Spherical ambient shading (dark bottom-right edge, clear center)
+  // Spherical ambient shading (warm subtle top-left lift, grounded dark edge)
   const shade = ctx.createRadialGradient(
     r * 0.72,
     r * 0.68,
@@ -583,36 +583,40 @@ export function createBallOverlayTexture(diameter = 64): Texture {
     r,
     r,
   );
-  shade.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
-  shade.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
-  shade.addColorStop(0.86, 'rgba(0, 0, 0, 0.26)');
+  shade.addColorStop(0, 'rgba(255, 245, 224, 0.05)');
+  shade.addColorStop(0.56, 'rgba(0, 0, 0, 0)');
+  shade.addColorStop(0.86, 'rgba(0, 0, 0, 0.25)');
   shade.addColorStop(1, 'rgba(0, 0, 0, 0.52)');
   ctx.fillStyle = shade;
   ctx.beginPath();
   ctx.arc(r, r, r, 0, Math.PI * 2);
   ctx.fill();
 
-  // Soft warm bottom rim bounce light
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-  ctx.lineWidth = diameter * 0.03;
+  // Subtle warm bottom rim bounce light
+  ctx.strokeStyle = 'rgba(255, 238, 204, 0.08)';
+  ctx.lineWidth = diameter * 0.025;
   ctx.beginPath();
   ctx.arc(r, r, r * 0.89, Math.PI * 0.18, Math.PI * 0.58);
   ctx.stroke();
 
-  // Crisp primary arcade specular highlight (top-left)
+  // Soft warm satin specular highlight (toned down to match vintage bar lighting)
   ctx.save();
   ctx.translate(r * 0.64, r * 0.58);
   ctx.rotate(-Math.PI * 0.22);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  const specGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.19);
+  specGrad.addColorStop(0, 'rgba(255, 248, 232, 0.32)');
+  specGrad.addColorStop(0.55, 'rgba(255, 244, 220, 0.14)');
+  specGrad.addColorStop(1, 'rgba(255, 244, 220, 0)');
+  ctx.fillStyle = specGrad;
   ctx.beginPath();
-  ctx.ellipse(0, 0, r * 0.22, r * 0.12, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, r * 0.19, r * 0.11, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // Tiny secondary glint
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  // Tiny soft secondary glint
+  ctx.fillStyle = 'rgba(255, 246, 226, 0.14)';
   ctx.beginPath();
-  ctx.arc(r * 0.45, r * 0.82, r * 0.06, 0, Math.PI * 2);
+  ctx.arc(r * 0.46, r * 0.80, r * 0.045, 0, Math.PI * 2);
   ctx.fill();
 
   return Texture.from(canvas);

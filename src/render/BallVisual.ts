@@ -139,6 +139,8 @@ export class BallVisual {
     if (hex) this.colorHex = hexToNumber(hex);
     this.baseColorHex = hexToNumber(skin.baseColor);
     this.cueDotColorHex = hexToNumber(skin.cueDotColor);
+    // Satin wood balls get softer surface sheen than vintage resin
+    this.overlay.alpha = this.skinStyle === 'wood' ? 0.72 : 1;
     if (this.ballId !== 0) {
       const badgeR = this.radius * 0.45;
       if (this.skinStyle === 'wood') {
