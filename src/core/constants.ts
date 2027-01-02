@@ -278,7 +278,7 @@ export const BALL_SKINS: BallSkin[] = [
       14: '#7c5f36',
       15: '#693424',
     },
-    cost: 180,
+    cost: 250,
   },
   {
     id: 'swiss-holes',
@@ -305,7 +305,7 @@ export const BALL_SKINS: BallSkin[] = [
       14: '#2e8a5c',
       15: '#8f3038',
     },
-    cost: 240,
+    cost: 250,
   },
   {
     id: 'toy-plastic',
@@ -332,7 +332,7 @@ export const BALL_SKINS: BallSkin[] = [
       14: '#00c853',
       15: '#d81b60',
     },
-    cost: 200,
+    cost: 250,
   },
 ];
 
@@ -367,7 +367,7 @@ export const FELT_THEMES: FeltTheme[] = [
     cushionBevel: '#3898f0',
     pocketMetal: '#cbd5e1',
     lampTint: '#e0f2fe',
-    cost: 150,
+    cost: 250,
   },
   {
     id: 'burgundy-red',
@@ -383,7 +383,7 @@ export const FELT_THEMES: FeltTheme[] = [
     cushionBevel: '#d93d70',
     pocketMetal: '#f5b800',
     lampTint: '#ffe4ec',
-    cost: 300,
+    cost: 250,
     wearStyle: 'neon',
   },
   {
@@ -400,7 +400,7 @@ export const FELT_THEMES: FeltTheme[] = [
     cushionBevel: '#6e7682',
     pocketMetal: '#a8b0bc',
     lampTint: '#e5e7eb',
-    cost: 200,
+    cost: 250,
     wearStyle: 'clean',
   },
   // === 10 Thematic League Tables (unlocked by winning each league's 3-win tournament) ===
@@ -617,7 +617,7 @@ export const CUE_SKINS: CueSkin[] = [
     collarColor: '#d6dde3',
     tipColor: '#2e9bb0',
     leatherTipColor: '#3e291d',
-    cost: 120,
+    cost: 250,
   },
   {
     id: 'obsidian-gold',
@@ -649,7 +649,7 @@ export const CUE_SKINS: CueSkin[] = [
     collarColor: '#ea580c',
     tipColor: '#f97316',
     leatherTipColor: '#2a1d16',
-    cost: 200,
+    cost: 250,
   },
 ];
 
