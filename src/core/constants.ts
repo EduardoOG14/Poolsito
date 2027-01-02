@@ -332,7 +332,7 @@ export const BALL_SKINS: BallSkin[] = [
       14: '#00c853',
       15: '#d81b60',
     },
-    cost: 140,
+    cost: 200,
   },
 ];
 
@@ -400,7 +400,7 @@ export const FELT_THEMES: FeltTheme[] = [
     cushionBevel: '#6e7682',
     pocketMetal: '#a8b0bc',
     lampTint: '#e5e7eb',
-    cost: 220,
+    cost: 200,
     wearStyle: 'clean',
   },
   // === 10 Thematic League Tables (unlocked by winning each league's 3-win tournament) ===

@@ -22,9 +22,9 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "En modo Práctica, al entronerar todas las bolas la mesa se reinicia automáticamente tras 1 segundo como una partida nueva (sumando monedas/XP ganadas).",
-    "Añadidas bolas Plástico Brillante (140 monedas) en TIENDA con colores vivos y línea de unión moldeada giratoria en 3D.",
-    "Añadidos mesa Pizarra Grafito (negro/gris, 220), palo Carbón Naranja (negro/naranja, 200) y bolas Perforadas con agujeros 3D (240).",
+    "Ajustado a 200 monedas el primer tier de la tienda: mesa Pizarra Grafito, palo Carbón Naranja y bolas Plástico Brillante.",
+    "En modo Práctica, al entronerar todas las bolas la mesa se reinicia automáticamente tras 1 segundo como partida nueva.",
+    "Añadidas bolas Plástico Brillante, Perforadas (agujeros 3D), mesa Pizarra Grafito y palo Carbón Naranja en TIENDA.",
     "Elevado el realismo de bolas y tacos (sombreado 128x128 con reflejo de lámpara, rebote del paño y tacos 3x).",
     "Ocultados los tapetes exclusivos de torneos en TIENDA y dejadas Marfil Vintage por defecto junto a Madera Tallada."
   ],
