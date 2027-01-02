@@ -124,6 +124,7 @@ export class PoolGameEngine {
   private lastFrameTime = 0;
   private accumulator = 0;
   private aiTimer: number | null = null;
+  private practiceResetTimer: number | null = null;
   private destroyed = false;
   private resizeObserver: ResizeObserver | null = null;
 
@@ -176,6 +177,7 @@ export class PoolGameEngine {
     this.resizeObserver = null;
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     if (this.aiTimer !== null) clearTimeout(this.aiTimer);
+    if (this.practiceResetTimer !== null) clearTimeout(this.practiceResetTimer);
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
@@ -196,6 +198,10 @@ export class PoolGameEngine {
     if (this.aiTimer !== null) {
       clearTimeout(this.aiTimer);
       this.aiTimer = null;
+    }
+    if (this.practiceResetTimer !== null) {
+      clearTimeout(this.practiceResetTimer);
+      this.practiceResetTimer = null;
     }
 
     this.mode = mode;
@@ -295,6 +301,10 @@ export class PoolGameEngine {
     if (this.aiTimer !== null) {
       clearTimeout(this.aiTimer);
       this.aiTimer = null;
+    }
+    if (this.practiceResetTimer !== null) {
+      clearTimeout(this.practiceResetTimer);
+      this.practiceResetTimer = null;
     }
     if (this.phase !== 'menu' && this.phase !== 'game-over') {
       this.hasActiveMatch = true;
@@ -756,7 +766,7 @@ export class PoolGameEngine {
         this.accumulator -= FIXED_DT;
       }
 
-      if (!areBallsMoving(this.balls)) {
+      if (!areBallsMoving(this.balls) && this.practiceResetTimer === null) {
         this.accumulator = 0;
         this.finishTurn();
       }
@@ -817,6 +827,34 @@ export class PoolGameEngine {
     if (outcome.foul) {
       this.sound.playFoul();
       this.vibrate(45);
+    }
+
+    // Practice mode: when all object balls are cleared, wait 1s and auto-rerack cleanly
+    if (
+      this.mode === 'practice' &&
+      this.balls.every((b) => b.id === 0 || b.pocketed)
+    ) {
+      this.sound.playWin();
+      if (this.ballsPocketedByP1 > 0) {
+        this.progress.recordMatch(
+          'practice',
+          0,
+          'Mesa despejada',
+          this.shotsTaken,
+          this.ballsPocketedByP1,
+        );
+        this.ballsPocketedByP1 = 0;
+      }
+      this.message = '¡Mesa despejada! Reiniciando en 1s…';
+      this.foul = false;
+      this.emitSnapshot();
+      this.practiceResetTimer = window.setTimeout(() => {
+        this.practiceResetTimer = null;
+        if (!this.destroyed && this.mode === 'practice' && this.phase !== 'menu') {
+          this.startMatch('practice', this.difficulty);
+        }
+      }, 1000);
+      return;
     }
 
     // Match ended
