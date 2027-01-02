@@ -7,6 +7,7 @@ import type {
   League,
   Pocket,
   ShopSet,
+  SpecialSet,
   TableConfig,
 } from './types.ts';
 
@@ -335,6 +336,34 @@ export const BALL_SKINS: BallSkin[] = [
     },
     cost: 250,
   },
+  {
+    id: 'crystal-water',
+    name: 'Cristal Marino',
+    description: 'Esferas de cristal llenas de agua que se agita al girar',
+    style: 'water-crystal',
+    baseColor: '#d9fbff',
+    cueDotColor: '#00e5ff',
+    colors: {
+      0: '#d9fbff',
+      1: '#ffd447',
+      2: '#00b4ff',
+      3: '#ff5277',
+      4: '#a774ff',
+      5: '#ff9642',
+      6: '#20e3b2',
+      7: '#e040fb',
+      8: '#082038',
+      9: '#ffd447',
+      10: '#00b4ff',
+      11: '#ff5277',
+      12: '#a774ff',
+      13: '#ff9642',
+      14: '#20e3b2',
+      15: '#e040fb',
+    },
+    cost: 5000,
+    specialOnly: true,
+  },
 ];
 
 export const FELT_THEMES: FeltTheme[] = [
@@ -403,6 +432,24 @@ export const FELT_THEMES: FeltTheme[] = [
     lampTint: '#e5e7eb',
     cost: 250,
     wearStyle: 'clean',
+  },
+  {
+    id: 'special-atlantis-table',
+    name: 'Fondo de Atlántida',
+    feltMain: '#0b4f6e',
+    feltLight: '#1888a8',
+    feltDark: '#041f30',
+    railWood: '#122c3f',
+    railWoodHighlight: '#275978',
+    railBorder: '#061420',
+    trimAccent: '#38f2ff',
+    cushionMain: '#083a52',
+    cushionBevel: '#3ef0ff',
+    pocketMetal: '#f5c856',
+    lampTint: '#7cf7ff',
+    cost: 5000,
+    wearStyle: 'atlantis',
+    specialOnly: true,
   },
   // === 10 Thematic League Tables (unlocked by winning each league's 3-win tournament) ===
   {
@@ -651,6 +698,39 @@ export const CUE_SKINS: CueSkin[] = [
     tipColor: '#f97316',
     leatherTipColor: '#2a1d16',
     cost: 250,
+  },
+  {
+    id: 'poseidon-trident',
+    name: 'Tridente de Poseidón',
+    style: 'trident',
+    shaftColor: '#2393b0',
+    buttColor: '#0e3c54',
+    woodDark: '#051a26',
+    pointColor: '#38f2ff',
+    veneerColor: '#f5c856',
+    inlayColor: '#7cf7ff',
+    wrapColor: '#092a3d',
+    wrapStyle: 'leather',
+    collarColor: '#f5c856',
+    tipColor: '#4ff6ff',
+    leatherTipColor: '#0b7ea0',
+    cost: 5000,
+    specialOnly: true,
+  },
+];
+
+export const SPECIAL_SETS: SpecialSet[] = [
+  {
+    id: 'special-atlantis',
+    name: 'Atlántida de Poseidón',
+    tagline: 'Edición Anime Mítica',
+    description: 'Fondo de Atlántida · Tridente de Poseidón · Bolas Cristal Marino + VFX de agua',
+    feltId: 'special-atlantis-table',
+    cueId: 'poseidon-trident',
+    ballSetId: 'crystal-water',
+    cost: 5000,
+    vfxTheme: 'water',
+    accentColor: '#38f2ff',
   },
 ];
 

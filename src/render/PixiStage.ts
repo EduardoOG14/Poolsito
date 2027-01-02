@@ -75,7 +75,7 @@ export class PixiStage {
     this.app = new Application();
     this.tableRenderer = new TableRenderer(table);
     this.cueVisual = new CueVisual();
-    this.effects = new EffectsManager(84, 20);
+    this.effects = new EffectsManager(120, 28);
     this.ballOverlayTex = createBallOverlayTexture(128);
     this.ballShadowTex = createShadowTexture(128);
     this.ballTray = new BallTrayManager(
@@ -194,6 +194,12 @@ export class PixiStage {
   public render(state: StageRenderState): void {
     if (!this.initialized) return;
 
+    const useWaterVfx =
+      state.theme.wearStyle === 'atlantis' ||
+      state.cueSkin.style === 'trident' ||
+      state.ballSkin.style === 'water-crystal';
+    this.effects.setVfxTheme(useWaterVfx ? 'water' : 'classic');
+
     this.tableRenderer.setTheme(state.theme);
     this.ballTray.setTheme(state.theme);
     this.ballTray.sync(state.dt, state.balls, state.players, state.isPractice, state.ballSkin);
@@ -213,7 +219,7 @@ export class PixiStage {
       }
       const highlight = shouldHighlightBall(ball, state.highlightedGroup);
       visual.setSkin(state.ballSkin);
-      visual.sync(ball, state.table, highlight);
+      visual.sync(ball, state.table, highlight, state.dt);
     }
 
     const cueBall = state.balls.find((b) => b.id === 0);

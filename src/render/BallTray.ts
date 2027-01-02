@@ -339,7 +339,7 @@ export class BallTrayManager {
     entry.ballRef.quat = entry.quat;
 
     if (ballSkin) entry.visual.setSkin(ballSkin);
-    entry.visual.sync(entry.ballRef, this.table, false);
+    entry.visual.sync(entry.ballRef, this.table, false, dt);
     entry.visual.container.scale.set(scale);
     entry.visual.container.tint = (bright << 16) | (bright << 8) | bright;
     entry.visual.shadow.position.set(entry.x + 1.5, entry.y + 3.5);

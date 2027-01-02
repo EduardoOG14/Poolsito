@@ -112,6 +112,11 @@ export function createTableSurfaceTexture(
       collarGrad.addColorStop(0.35, theme.pocketMetal);
       collarGrad.addColorStop(0.75, '#3b2416');
       collarGrad.addColorStop(1, '#140c08');
+    } else if (theme.wearStyle === 'atlantis') {
+      collarGrad.addColorStop(0, '#fff7cc');
+      collarGrad.addColorStop(0.35, '#f5c856');
+      collarGrad.addColorStop(0.68, '#1fa8c4');
+      collarGrad.addColorStop(1, '#082c42');
     } else {
       collarGrad.addColorStop(0, '#fff3c4');
       collarGrad.addColorStop(0.35, theme.pocketMetal);
@@ -553,6 +558,17 @@ export function createPocketRimOverlayTexture(
       ctx.arc(-p.visualRadius * 0.65, -p.visualRadius * 0.85, 3.8, 0, Math.PI * 2);
       ctx.arc(p.visualRadius * 0.82, p.visualRadius * 0.58, 3.2, 0, Math.PI * 2);
       ctx.fill();
+    } else if (theme.wearStyle === 'atlantis') {
+      // Glowing bioluminescent cyan vortex ring inside Atlantis pocket lips
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 242, 255, 0.65)';
+      ctx.lineWidth = 1.6;
+      ctx.shadowColor = '#38f2ff';
+      ctx.shadowBlur = 7;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.visualRadius + 1.8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();
@@ -709,6 +725,124 @@ function drawFeltAtmosphere(
   rand: () => number,
 ): void {
   const style = theme.wearStyle ?? 'clean';
+
+  if (style === 'atlantis') {
+    // === ATLANTIS OCEAN FLOOR: Sunbeams, Caustics, Sacred Medallion & Trident Crest ===
+    ctx.save();
+    for (const [rx, rw] of [[120, 95], [310, 120], [560, 110], [740, 80]]) {
+      const ray = ctx.createLinearGradient(rx, 0, rx + 95, h);
+      ray.addColorStop(0, 'rgba(124, 247, 255, 0.14)');
+      ray.addColorStop(0.55, 'rgba(56, 224, 248, 0.05)');
+      ray.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = ray;
+      ctx.beginPath();
+      ctx.moveTo(rx - rw * 0.5, 0);
+      ctx.lineTo(rx + rw * 0.5, 0);
+      ctx.lineTo(rx + rw * 0.85 + 90, h);
+      ctx.lineTo(rx - rw * 0.2 + 90, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Organic shimmering ocean caustic cells across the seabed felt
+    ctx.save();
+    ctx.strokeStyle = 'rgba(124, 247, 255, 0.14)';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 36; i++) {
+      const cx = rand() * w;
+      const cy = rand() * h;
+      const rx = 26 + rand() * 52;
+      const ry = 18 + rand() * 34;
+      const rot = rand() * Math.PI;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(56, 242, 255, 0.20)';
+    ctx.lineWidth = 0.9;
+    for (let i = 0; i < 24; i++) {
+      const cx = rand() * w;
+      const cy = rand() * h;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 12 + rand() * 26, rand() * Math.PI, rand() * Math.PI + 2.4);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Subtle sunken Atlantis marble border
+    ctx.save();
+    ctx.strokeStyle = 'rgba(245, 200, 86, 0.18)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(12, 12, w - 24, h - 24);
+    ctx.strokeStyle = 'rgba(56, 242, 255, 0.26)';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(18, 18, w - 36, h - 36);
+    ctx.restore();
+
+    // Ornate glowing Atlantis compass medallion + etched trident silhouette at center
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.strokeStyle = 'rgba(245, 200, 86, 0.30)';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, 0, 74, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(56, 242, 255, 0.38)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 44, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 8 compass star points
+    ctx.strokeStyle = 'rgba(245, 200, 86, 0.28)';
+    ctx.lineWidth = 1.4;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 44, Math.sin(a) * 44);
+      ctx.lineTo(Math.cos(a) * (k % 2 === 0 ? 84 : 68), Math.sin(a) * (k % 2 === 0 ? 84 : 68));
+      ctx.stroke();
+    }
+
+    // Center etched Poseidon trident emblem
+    ctx.strokeStyle = 'rgba(124, 247, 255, 0.34)';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 34);
+    ctx.lineTo(0, -34);
+    ctx.moveTo(-6, -24);
+    ctx.lineTo(0, -36);
+    ctx.lineTo(6, -24);
+    ctx.moveTo(-18, -10);
+    ctx.quadraticCurveTo(-18, 4, 0, 4);
+    ctx.quadraticCurveTo(18, 4, 18, -10);
+    ctx.moveTo(-18, -10);
+    ctx.lineTo(-18, -24);
+    ctx.moveTo(18, -10);
+    ctx.lineTo(18, -24);
+    ctx.stroke();
+    ctx.restore();
+
+    // Floating bioluminescent sparkles across the ocean floor
+    ctx.save();
+    for (let i = 0; i < 44; i++) {
+      const sx = 24 + rand() * (w - 48);
+      const sy = 20 + rand() * (h - 40);
+      const sr = 1.0 + rand() * 2.1;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(245, 200, 86, 0.42)' : 'rgba(124, 247, 255, 0.45)';
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
 
   if (style === 'neon') {
     // Crisp glowing inner championship frame ring
@@ -1042,6 +1176,43 @@ function drawRailAtmosphere(
   rw: number,
 ): void {
   const style = theme.wearStyle ?? 'clean';
+
+  if (style === 'atlantis') {
+    // Glowing bioluminescent cyan + orichalcum gold dual rail trim
+    ctx.save();
+    ctx.strokeStyle = '#38f2ff';
+    ctx.globalAlpha = 0.68;
+    ctx.lineWidth = 2.0;
+    ctx.shadowColor = '#38f2ff';
+    ctx.shadowBlur = 11;
+    roundRect(ctx, -rw + 10, -rw + 10, w + (rw - 10) * 2, h + (rw - 10) * 2, 18);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = '#f5c856';
+    ctx.globalAlpha = 0.74;
+    ctx.lineWidth = 1.4;
+    roundRect(ctx, -rw + 5.5, -rw + 5.5, w + (rw - 5.5) * 2, h + (rw - 5.5) * 2, 21);
+    ctx.stroke();
+
+    // Subtle carved Atlantean marble vein streaks across rails
+    ctx.strokeStyle = 'rgba(124, 247, 255, 0.16)';
+    ctx.lineWidth = 1.2;
+    for (const [x1, y1, x2, y2, x3, y3] of [
+      [110, -rw + 6, 148, -rw + 24, 178, -rw + 38],
+      [640, -rw + 8, 610, -rw + 28, 646, -rw + 42],
+      [250, h + rw - 8, 290, h + rw - 28, 260, h + rw - 42],
+      [710, h + rw - 6, 680, h + rw - 26, 725, h + rw - 38],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x3, y3);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
 
   if (style === 'neon') {
     ctx.save();

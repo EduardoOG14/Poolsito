@@ -3,9 +3,196 @@ import type { CueSkin } from '../core/types.ts';
 
 export const CUE_LOGIC_LENGTH = 398;
 export const CUE_LOGIC_HEIGHT = 24;
+export const TRIDENT_LOGIC_HEIGHT = 52;
 
 const textureCache = new Map<string, Texture>();
 const previewUrlCache = new Map<string, string>();
+
+/**
+ * Generates an anime-grade Poseidon Trident cue stick where the CENTER PRONG
+ * extends significantly farther forward (x = 0) to strike the cue ball accurately.
+ */
+function buildTridentCanvas(_skin: CueSkin, scale = 3): HTMLCanvasElement {
+  const L = CUE_LOGIC_LENGTH;
+  const H = TRIDENT_LOGIC_HEIGHT;
+  const halfH = H * 0.5;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(L * scale);
+  canvas.height = Math.ceil(H * scale);
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(scale, scale);
+  ctx.translate(0, halfH);
+
+  // Subtle ambient aqua aura around the trident head
+  const aura = ctx.createRadialGradient(40, 0, 4, 40, 0, 52);
+  aura.addColorStop(0, 'rgba(56, 242, 255, 0.34)');
+  aura.addColorStop(0.55, 'rgba(56, 242, 255, 0.12)');
+  aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(40, 0, 52, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 1. Long slender glowing aquamarine & gold ocean shaft (74..394)
+  const shaftGrad = ctx.createLinearGradient(0, -7, 0, 7);
+  shaftGrad.addColorStop(0, '#0a2d40');
+  shaftGrad.addColorStop(0.28, '#53e8ff');
+  shaftGrad.addColorStop(0.52, '#167d9e');
+  shaftGrad.addColorStop(0.82, '#0b3c54');
+  shaftGrad.addColorStop(1, '#04141f');
+  ctx.beginPath();
+  ctx.moveTo(74, -4.0);
+  ctx.lineTo(384, -7.2);
+  ctx.lineTo(394, -5.0);
+  ctx.lineTo(394, 5.0);
+  ctx.lineTo(384, 7.2);
+  ctx.lineTo(74, 4.0);
+  ctx.closePath();
+  ctx.fillStyle = shaftGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#04121b';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  // Luminous aqua energy vein running along center of shaft
+  ctx.strokeStyle = 'rgba(124, 247, 255, 0.65)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(82, 0);
+  ctx.lineTo(372, 0);
+  ctx.stroke();
+
+  // Golden spiral filigree wraps along the handle & mid-shaft
+  ctx.strokeStyle = '#f5c856';
+  ctx.lineWidth = 1.65;
+  for (let wx = 92; wx <= 364; wx += 18) {
+    ctx.beginPath();
+    ctx.moveTo(wx, -5.4);
+    ctx.quadraticCurveTo(wx + 6, 0, wx + 2, 5.6);
+    ctx.stroke();
+  }
+
+  // Ornate dark-leather & gold wrap band (278..354)
+  ctx.fillStyle = 'rgba(6, 26, 40, 0.88)';
+  ctx.fillRect(278, -5.8, 76, 11.6);
+  ctx.strokeStyle = '#f5c856';
+  ctx.lineWidth = 1.05;
+  for (let x = 282; x < 352; x += 6.5) {
+    ctx.beginPath();
+    ctx.moveTo(x, -5.8);
+    ctx.lineTo(x + 3.2, 5.8);
+    ctx.moveTo(x + 3.2, -5.8);
+    ctx.lineTo(x, 5.8);
+    ctx.stroke();
+  }
+
+  // Sea-crystal pommel butt cap (378..397)
+  const pomGrad = ctx.createLinearGradient(378, -8, 396, 8);
+  pomGrad.addColorStop(0, '#fff2b2');
+  pomGrad.addColorStop(0.5, '#f5c856');
+  pomGrad.addColorStop(1, '#8c6316');
+  ctx.fillStyle = pomGrad;
+  ctx.fillRect(378, -7.8, 7, 15.6);
+  ctx.beginPath();
+  ctx.moveTo(385, -6.5);
+  ctx.lineTo(397, 0);
+  ctx.lineTo(385, 6.5);
+  ctx.closePath();
+  ctx.fillStyle = '#38f2ff';
+  ctx.fill();
+  ctx.strokeStyle = '#e0ffff';
+  ctx.lineWidth = 0.7;
+  ctx.stroke();
+
+  // 2. Sculpted Golden Wave Crossguard & Center Aquamarine Gem (58..82)
+  const goldGrad = ctx.createLinearGradient(0, -22, 0, 22);
+  goldGrad.addColorStop(0, '#fff6c7');
+  goldGrad.addColorStop(0.32, '#f5c856');
+  goldGrad.addColorStop(0.65, '#c99322');
+  goldGrad.addColorStop(1, '#7a5410');
+
+  ctx.beginPath();
+  ctx.moveTo(78, -5.5);
+  ctx.quadraticCurveTo(66, -18, 52, -19.5);
+  ctx.lineTo(24, -14.5); // Shorter top side prong tip!
+  ctx.lineTo(38, -11.5);
+  ctx.quadraticCurveTo(54, -12, 60, -4.5);
+  ctx.lineTo(60, 4.5);
+  ctx.quadraticCurveTo(54, 12, 38, 11.5);
+  ctx.lineTo(24, 14.5); // Shorter bottom side prong tip!
+  ctx.lineTo(52, 19.5);
+  ctx.quadraticCurveTo(66, 18, 78, 5.5);
+  ctx.closePath();
+  ctx.fillStyle = goldGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#3d2807';
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
+
+  // Glowing cyan crystal blades coating the two shorter side prongs
+  for (const dir of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(22, dir * 14.8);
+    ctx.lineTo(39, dir * 17.5);
+    ctx.lineTo(37, dir * 11.8);
+    ctx.closePath();
+    ctx.fillStyle = '#4ff6ff';
+    ctx.fill();
+    ctx.strokeStyle = '#e6ffff';
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+  }
+
+  // 3. LONG CENTER SPEAR PRONG (x = 0..64) — clearly longest so tip x=0 acts as true cue tip!
+  const spearGrad = ctx.createLinearGradient(0, -5, 64, 5);
+  spearGrad.addColorStop(0, '#e8ffff');
+  spearGrad.addColorStop(0.24, '#38f2ff');
+  spearGrad.addColorStop(0.55, '#f5c856');
+  spearGrad.addColorStop(1, '#fff3b8');
+  ctx.beginPath();
+  ctx.moveTo(0.5, 0); // EXACT cue striking tip at x = 0!
+  ctx.lineTo(15, -5.8);
+  ctx.lineTo(19, -3.3);
+  ctx.lineTo(64, -4.4);
+  ctx.lineTo(64, 4.4);
+  ctx.lineTo(19, 3.3);
+  ctx.lineTo(15, 5.8);
+  ctx.closePath();
+  ctx.fillStyle = spearGrad;
+  ctx.fill();
+  ctx.strokeStyle = '#183647';
+  ctx.lineWidth = 0.85;
+  ctx.stroke();
+
+  // Sharp bright inner crystal ridge down the middle prong
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(1.5, 0);
+  ctx.lineTo(60, 0);
+  ctx.stroke();
+
+  // Radiant Aquamarine Core Gem set at the trident crown
+  ctx.beginPath();
+  ctx.moveTo(68, -6.2);
+  ctx.lineTo(75.5, 0);
+  ctx.lineTo(68, 6.2);
+  ctx.lineTo(60.5, 0);
+  ctx.closePath();
+  ctx.fillStyle = '#22eeff';
+  ctx.fill();
+  ctx.strokeStyle = '#fff8cf';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(67.2, -1.8, 1.8, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+
+  return canvas;
+}
 
 /**
  * Generates a high-resolution (2x) procedural offscreen canvas resembling a real
@@ -442,10 +629,18 @@ function shadeHex(hex: string, amount: number): string {
   return `rgb(${r},${g},${b})`;
 }
 
+export function getCueLogicHeight(skin: CueSkin): number {
+  return skin.style === 'trident' ? TRIDENT_LOGIC_HEIGHT : CUE_LOGIC_HEIGHT;
+}
+
 export function getCueTexture(skin: CueSkin): Texture {
   let tex = textureCache.get(skin.id);
   if (!tex) {
-    tex = Texture.from(buildCueCanvas(skin, 3));
+    const canvas =
+      skin.style === 'trident'
+        ? buildTridentCanvas(skin, 3)
+        : buildCueCanvas(skin, 3);
+    tex = Texture.from(canvas);
     textureCache.set(skin.id, tex);
   }
   return tex;
@@ -457,7 +652,11 @@ export function getCueTexture(skin: CueSkin): Texture {
 export function getCuePreviewDataUrl(skin: CueSkin): string {
   let url = previewUrlCache.get(skin.id);
   if (!url) {
-    url = buildCueCanvas(skin, 2).toDataURL('image/png');
+    const canvas =
+      skin.style === 'trident'
+        ? buildTridentCanvas(skin, 2)
+        : buildCueCanvas(skin, 2);
+    url = canvas.toDataURL('image/png');
     previewUrlCache.set(skin.id, url);
   }
   return url;

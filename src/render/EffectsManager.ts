@@ -36,8 +36,13 @@ export class EffectsManager {
 
   private shakeMagnitude = 0;
   private shakePhase = 0;
+  private vfxTheme: 'classic' | 'water' = 'classic';
   public shakeX = 0;
   public shakeY = 0;
+
+  public setVfxTheme(theme: 'classic' | 'water'): void {
+    this.vfxTheme = theme;
+  }
 
   constructor(particlePoolSize = 72, ringPoolSize = 18) {
     this.sparkTex = createSparkTexture(32);
@@ -102,6 +107,28 @@ export class EffectsManager {
     if (intensity > 0.25) {
       this.shakeMagnitude = Math.max(this.shakeMagnitude, (intensity - 0.2) * 1.5);
     }
+    if (this.vfxTheme === 'water') {
+      // Dramatic anime water wave burst & golden sea-sparkles from Poseidon's Trident!
+      this.spawnRing(x, y, 0x38f2ff, 0.18, 0.85 + intensity * 0.45, 0.32);
+      this.spawnRing(x, y, 0xf5c856, 0.12, 0.55 + intensity * 0.25, 0.24);
+      const count = Math.round(12 + intensity * 12);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 55 + Math.random() * 185 * (0.4 + intensity * 0.8);
+        const col = i % 4 === 0 ? 0xf5c856 : i % 2 === 0 ? 0x38f2ff : 0xe0ffff;
+        this.spawnParticle(
+          x,
+          y,
+          Math.cos(angle) * speed,
+          Math.sin(angle) * speed,
+          col,
+          0.36 + Math.random() * 0.22,
+          0.32 + Math.random() * 0.22,
+          0.03,
+        );
+      }
+      return;
+    }
     // Subtle chalk puff burst right at the cue tip
     this.spawnRing(x, y, 0x93c5fd, 0.14, 0.55 + intensity * 0.25, 0.22);
     const count = Math.round(5 + intensity * 7);
@@ -124,6 +151,27 @@ export class EffectsManager {
   public onBallCollision(x: number, y: number, intensity: number): void {
     if (intensity > 0.4) {
       this.shakeMagnitude = Math.max(this.shakeMagnitude, (intensity - 0.35) * 1.6);
+    }
+    if (this.vfxTheme === 'water') {
+      // Aqua splash ring + flying turquoise water droplets
+      this.spawnRing(x, y, 0x38f2ff, 0.18, 0.65 + intensity * 0.65, 0.28 + intensity * 0.12);
+      const count = Math.round(6 + intensity * 12);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 55 + Math.random() * 165 * Math.max(0.35, intensity);
+        const col = i % 3 === 0 ? 0xe0ffff : 0x38f2ff;
+        this.spawnParticle(
+          x,
+          y,
+          Math.cos(angle) * speed,
+          Math.sin(angle) * speed,
+          col,
+          0.26 + Math.random() * 0.18,
+          0.24 + Math.random() * 0.2,
+          0.02,
+        );
+      }
+      return;
     }
     this.spawnRing(
       x,
@@ -154,6 +202,25 @@ export class EffectsManager {
     if (intensity > 0.55) {
       this.shakeMagnitude = Math.max(this.shakeMagnitude, (intensity - 0.45) * 1.1);
     }
+    if (this.vfxTheme === 'water') {
+      this.spawnRing(x, y, 0x38f2ff, 0.15, 0.48 + intensity * 0.45, 0.25);
+      const count = Math.round(3 + intensity * 6);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 40 + Math.random() * 105 * intensity;
+        this.spawnParticle(
+          x,
+          y,
+          Math.cos(angle) * speed,
+          Math.sin(angle) * speed,
+          0x7cf7ff,
+          0.22 + Math.random() * 0.14,
+          0.22 + Math.random() * 0.14,
+          0.02,
+        );
+      }
+      return;
+    }
     this.spawnRing(x, y, 0x86efac, 0.12, 0.35 + intensity * 0.35, 0.2);
   }
 
@@ -164,6 +231,27 @@ export class EffectsManager {
     intensity: number,
   ): void {
     this.shakeMagnitude = Math.max(this.shakeMagnitude, 0.55 + intensity * 0.55);
+    if (this.vfxTheme === 'water') {
+      // Epic Atlantis whirlpool geyser splash on every pocket!
+      this.spawnRing(x, y, 0x38f2ff, 0.25, 1.35, 0.46);
+      this.spawnRing(x, y, 0xf5c856, 0.18, 0.92, 0.36);
+      for (let i = 0; i < 20; i++) {
+        const angle = (i / 20) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+        const speed = 60 + Math.random() * 135;
+        const col = i % 5 === 0 ? 0xf5c856 : i % 2 === 0 ? 0x38f2ff : 0xe0ffff;
+        this.spawnParticle(
+          x,
+          y,
+          Math.cos(angle) * speed,
+          Math.sin(angle) * speed,
+          col,
+          0.42 + Math.random() * 0.24,
+          0.32 + Math.random() * 0.24,
+          0.03,
+        );
+      }
+      return;
+    }
     this.spawnRing(x, y, 0xfde047, 0.28, 0.95, 0.36);
     for (let i = 0; i < 12; i++) {
       const angle = (i / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;

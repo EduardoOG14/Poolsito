@@ -6,6 +6,7 @@ import {
   FELT_THEMES,
   LEAGUES,
   SHOP_SETS,
+  SPECIAL_SETS,
   TOURNAMENT_ROUND_LABELS,
   TOURNAMENT_WINS_REQUIRED,
 } from './core/constants.ts';
@@ -19,6 +20,7 @@ import type {
   GameMode,
   League,
   ShopSetId,
+  SpecialSetId,
 } from './core/types.ts';
 import { PoolGameEngine, type GameSnapshot } from './game/engine.ts';
 import { getCuePreviewDataUrl } from './render/cueTextures.ts';
@@ -27,7 +29,7 @@ import { AppUpdater, type UpdaterState } from './services/updater.ts';
 
 type MenuView = 'home' | 'play' | 'leagues' | 'locker' | 'shop' | 'settings';
 type GearTab = 'tables' | 'cues' | 'balls';
-type ShopTab = GearTab | 'sets';
+type ShopTab = GearTab | 'sets' | 'specials';
 
 const app = document.getElementById('app');
 if (!app) {
@@ -336,9 +338,9 @@ app.innerHTML = `
           </div>
         </div>
 
-        <!-- VIEW: SHOP (Only locked/buyable items: Mesas, Palos, Bolas, Sets) -->
+        <!-- VIEW: SHOP (Only locked/buyable items: Mesas, Palos, Bolas, Sets, Especiales) -->
         <div class="menu-view hidden" id="view-shop">
-          <div class="shop-tabs shop-tabs-4" role="tablist" aria-label="Categorías de tienda">
+          <div class="shop-tabs shop-tabs-5" role="tablist" aria-label="Categorías de tienda">
             <button class="shop-tab active" id="shop-tab-tables" data-tab="tables" role="tab" aria-selected="true">
               <span>Mesas</span>
               <span class="shop-tab-count" id="shop-count-tables">0</span>
@@ -354,6 +356,10 @@ app.innerHTML = `
             <button class="shop-tab" id="shop-tab-sets" data-tab="sets" role="tab" aria-selected="false">
               <span>Sets</span>
               <span class="shop-tab-count" id="shop-count-sets">0</span>
+            </button>
+            <button class="shop-tab shop-tab-special" id="shop-tab-specials" data-tab="specials" role="tab" aria-selected="false">
+              <span>Especiales</span>
+              <span class="shop-tab-count" id="shop-count-specials">0</span>
             </button>
           </div>
 
@@ -371,6 +377,9 @@ app.innerHTML = `
             </div>
             <div class="shop-panel hidden" id="shop-panel-sets">
               <div class="theme-grid sets-grid" id="set-grid"></div>
+            </div>
+            <div class="shop-panel hidden" id="shop-panel-specials">
+              <div class="specials-list" id="special-grid"></div>
             </div>
           </div>
 
@@ -513,19 +522,23 @@ const themeGrid = document.getElementById('theme-grid') as HTMLElement;
 const cueGrid = document.getElementById('cue-grid') as HTMLElement;
 const ballGrid = document.getElementById('ball-grid') as HTMLElement;
 const setGrid = document.getElementById('set-grid') as HTMLElement;
+const specialGrid = document.getElementById('special-grid') as HTMLElement;
 const shopFeedback = document.getElementById('shop-feedback') as HTMLElement;
 const shopTabTables = document.getElementById('shop-tab-tables') as HTMLButtonElement;
 const shopTabCues = document.getElementById('shop-tab-cues') as HTMLButtonElement;
 const shopTabBalls = document.getElementById('shop-tab-balls') as HTMLButtonElement;
 const shopTabSets = document.getElementById('shop-tab-sets') as HTMLButtonElement;
+const shopTabSpecials = document.getElementById('shop-tab-specials') as HTMLButtonElement;
 const shopPanelTables = document.getElementById('shop-panel-tables') as HTMLElement;
 const shopPanelCues = document.getElementById('shop-panel-cues') as HTMLElement;
 const shopPanelBalls = document.getElementById('shop-panel-balls') as HTMLElement;
 const shopPanelSets = document.getElementById('shop-panel-sets') as HTMLElement;
+const shopPanelSpecials = document.getElementById('shop-panel-specials') as HTMLElement;
 const shopCountTables = document.getElementById('shop-count-tables') as HTMLElement;
 const shopCountCues = document.getElementById('shop-count-cues') as HTMLElement;
 const shopCountBalls = document.getElementById('shop-count-balls') as HTMLElement;
 const shopCountSets = document.getElementById('shop-count-sets') as HTMLElement;
+const shopCountSpecials = document.getElementById('shop-count-specials') as HTMLElement;
 
 const lockerTableGrid = document.getElementById('locker-table-grid') as HTMLElement;
 const lockerCueGrid = document.getElementById('locker-cue-grid') as HTMLElement;
@@ -819,6 +832,19 @@ function buildBallSwatchHtml(skin: BallSkin): string {
     return `<div class="ball-set-preview">${dots}</div>`;
   }
 
+  if (skin.style === 'water-crystal') {
+    const sampleIds = [0, 1, 2, 3, 8];
+    const dots = sampleIds
+      .map((id) => {
+        if (id === 0) {
+          return `<span class="mini-ball-swatch crystal" style="--liq:#38f2ff;"></span>`;
+        }
+        return `<span class="mini-ball-swatch crystal" style="--liq:${skin.colors[id]};"></span>`;
+      })
+      .join('');
+    return `<div class="ball-set-preview">${dots}</div>`;
+  }
+
   const sampleIds = [0, 1, 2, 3, 8];
   const dots = sampleIds
     .map((id) => {
@@ -838,6 +864,7 @@ function setShopTab(tab: ShopTab): void {
     ['cues', shopTabCues, shopPanelCues],
     ['balls', shopTabBalls, shopPanelBalls],
     ['sets', shopTabSets, shopPanelSets],
+    ['specials', shopTabSpecials, shopPanelSpecials],
   ];
   for (const [k, btn, panel] of map) {
     const active = k === tab;
@@ -878,7 +905,7 @@ document.getElementById('btn-locker-to-shop')?.addEventListener('click', () => {
   showMenuView('shop');
 });
 document.getElementById('btn-shop-to-locker')?.addEventListener('click', () => {
-  setLockerTab(currentShopTab === 'sets' ? 'tables' : currentShopTab);
+  setLockerTab(currentShopTab === 'sets' || currentShopTab === 'specials' ? 'tables' : currentShopTab);
   showMenuView('locker');
 });
 document.getElementById('nav-settings')?.addEventListener('click', () => showMenuView('settings'));
@@ -886,6 +913,7 @@ shopTabTables.addEventListener('click', () => setShopTab('tables'));
 shopTabCues.addEventListener('click', () => setShopTab('cues'));
 shopTabBalls.addEventListener('click', () => setShopTab('balls'));
 shopTabSets.addEventListener('click', () => setShopTab('sets'));
+shopTabSpecials.addEventListener('click', () => setShopTab('specials'));
 lockerTabTables.addEventListener('click', () => setLockerTab('tables'));
 lockerTabCues.addEventListener('click', () => setLockerTab('cues'));
 lockerTabBalls.addEventListener('click', () => setLockerTab('balls'));
@@ -1067,16 +1095,24 @@ function renderMenuData(): void {
   const activeRival = selectedLeague.rivals[activeRoundIdx] ?? selectedLeague.rivals[0];
   btnLeaguePlay.textContent = `${activeRoundLabel} · ${activeRival}`;
 
-  // Counters for MI EQUIPO (owned) and TIENDA (purchasable items only — no tournament rewards)
+  // Counters for MI EQUIPO (owned) and TIENDA (purchasable items only — no tournament or special rewards)
   const ownedTables = FELT_THEMES.filter((t) => data.unlockedFelts.includes(t.id));
   const lockedTables = FELT_THEMES.filter(
-    (t) => !data.unlockedFelts.includes(t.id) && t.unlockLeagueTier === undefined,
+    (t) =>
+      !data.unlockedFelts.includes(t.id) &&
+      t.unlockLeagueTier === undefined &&
+      !t.specialOnly,
   );
   const ownedCues = CUE_SKINS.filter((c) => data.unlockedCues.includes(c.id));
-  const lockedCues = CUE_SKINS.filter((c) => !data.unlockedCues.includes(c.id));
+  const lockedCues = CUE_SKINS.filter(
+    (c) => !data.unlockedCues.includes(c.id) && !c.specialOnly,
+  );
   const ownedBalls = BALL_SKINS.filter((b) => data.unlockedBallSets.includes(b.id));
-  const lockedBalls = BALL_SKINS.filter((b) => !data.unlockedBallSets.includes(b.id));
+  const lockedBalls = BALL_SKINS.filter(
+    (b) => !data.unlockedBallSets.includes(b.id) && !b.specialOnly,
+  );
   const availableSets = SHOP_SETS.filter((s) => progress.getShopSetPrice(s.id).missingCount > 0);
+  const availableSpecials = SPECIAL_SETS.filter((s) => !progress.isSpecialSetOwned(s.id));
 
   lockerCountTables.textContent = String(ownedTables.length);
   lockerCountCues.textContent = String(ownedCues.length);
@@ -1085,6 +1121,7 @@ function renderMenuData(): void {
   shopCountCues.textContent = String(lockedCues.length);
   shopCountBalls.textContent = String(lockedBalls.length);
   shopCountSets.textContent = String(availableSets.length);
+  shopCountSpecials.textContent = String(availableSpecials.length);
 
   // === MI EQUIPO: Owned items only (instant equip) ===
   lockerTableGrid.innerHTML = '';
@@ -1271,6 +1308,54 @@ function renderMenuData(): void {
         renderMenuData();
       });
       setGrid.appendChild(btn);
+    }
+  }
+
+  // === TIENDA -> ESPECIALES: Mythic animated themed bundles ===
+  if (availableSpecials.length === 0) {
+    renderShopEmpty(specialGrid, 'sets especiales');
+  } else {
+    specialGrid.innerHTML = '';
+    for (const sp of availableSpecials) {
+      const felt = FELT_THEMES.find((t) => t.id === sp.feltId);
+      const cue = CUE_SKINS.find((c) => c.id === sp.cueId);
+      const ballSkin = BALL_SKINS.find((b) => b.id === sp.ballSetId);
+      if (!felt || !cue || !ballSkin) continue;
+
+      const cueUrl = getCuePreviewDataUrl(cue);
+      const card = document.createElement('button');
+      card.className = 'special-card';
+      card.innerHTML = `
+        <div class="special-shimmer"></div>
+        <div class="special-head">
+          <span class="special-tag">✦ ${sp.tagline}</span>
+          <span class="special-price">🪙 ${sp.cost.toLocaleString('es-ES')}</span>
+        </div>
+        <div class="special-title">${sp.name}</div>
+        <div class="special-desc">${sp.description}</div>
+        <div class="special-preview-row">
+          <div class="special-felt-swatch" style="background:linear-gradient(135deg,${felt.feltLight},${felt.feltMain},${felt.feltDark});border-color:${felt.pocketMetal};box-shadow:0 0 12px ${sp.accentColor}44;">
+            <span>Tapete Atlántida</span>
+          </div>
+          <div class="special-balls-box">
+            ${buildBallSwatchHtml(ballSkin)}
+          </div>
+        </div>
+        <div class="special-cue-box">
+          <img class="special-cue-img" src="${cueUrl}" alt="${cue.name}" draggable="false" />
+        </div>
+        <div class="special-cta">Adquirir y equipar · VFX de agua y destellos</div>
+      `;
+      card.addEventListener('click', () => {
+        const res = progress.buySpecialSet(sp.id as SpecialSetId);
+        if (!res.ok && res.reason) {
+          showShopFeedback(res.reason, true);
+        } else {
+          showShopFeedback(`¡${sp.name} desbloqueado y equipado!`, false);
+        }
+        renderMenuData();
+      });
+      specialGrid.appendChild(card);
     }
   }
 

@@ -10,6 +10,7 @@ import type {
 import {
   CUE_LOGIC_HEIGHT,
   CUE_LOGIC_LENGTH,
+  getCueLogicHeight,
   getCueTexture,
 } from './cueTextures.ts';
 
@@ -32,7 +33,9 @@ export class CueVisual {
   private readonly powerBadgeText: Text;
 
   private dashOffset = 0;
+  private sparkleTime = 0;
   private currentCueSkinId: string | null = null;
+  private isTridentCue = false;
 
   // Follow-through animation state after releasing a shot
   private followTimer = 0;
@@ -92,9 +95,10 @@ export class CueVisual {
   public setCueSkin(skin: CueSkin): void {
     if (this.currentCueSkinId === skin.id) return;
     this.currentCueSkinId = skin.id;
+    this.isTridentCue = skin.style === 'trident';
     this.cueSprite.texture = getCueTexture(skin);
     this.cueSprite.width = CUE_LOGIC_LENGTH;
-    this.cueSprite.height = CUE_LOGIC_HEIGHT;
+    this.cueSprite.height = getCueLogicHeight(skin);
   }
 
   public sync(
@@ -114,6 +118,7 @@ export class CueVisual {
     restrictToKitchen: boolean,
   ): void {
     this.dashOffset = (this.dashOffset + dt * 42) % 16;
+    this.sparkleTime += dt * 4.2;
 
     // 1. Kitchen overlay & ball-in-hand placement preview
     this.bihGfx.clear();
@@ -232,9 +237,9 @@ export class CueVisual {
       this.cueShadow.rotation = this.followAngle + Math.PI;
       this.cueShadow.alpha = fade * 0.42;
 
-      // Chalk streak flash at tip during early thrust
+      // Chalk or glowing aqua wave streak flash at tip during early thrust
       if (t < 0.55) {
-        const len = 36 + this.followPeakPower * 42;
+        const len = 36 + this.followPeakPower * (this.isTridentCue ? 68 : 42);
         const dirX = Math.cos(this.followAngle);
         const dirY = Math.sin(this.followAngle);
         this.flashTrail.moveTo(
@@ -246,9 +251,9 @@ export class CueVisual {
           this.followOrigin.y + dirY * len * (1 - t),
         );
         this.flashTrail.stroke({
-          color: 0x7dd3fc,
-          width: 4.5 * (1 - t),
-          alpha: 0.7 * (1 - t / 0.55),
+          color: this.isTridentCue ? 0x38f2ff : 0x7dd3fc,
+          width: (this.isTridentCue ? 7.5 : 4.5) * (1 - t),
+          alpha: 0.8 * (1 - t / 0.55),
           cap: 'round',
         });
       }
@@ -283,6 +288,34 @@ export class CueVisual {
     this.cueShadow.alpha = 0.36;
     this.cueShadow.position.set(tipX + 3 + ox * 4, tipY + 6 + oy * 4);
     this.cueShadow.rotation = backAngle;
+
+    // Anime pulsing sea-crystal star sparkles around Poseidon's Trident head
+    if (this.isTridentCue) {
+      const cosB = Math.cos(backAngle);
+      const sinB = Math.sin(backAngle);
+      const sparkles: Array<[number, number, number]> = [
+        [2, 0, 0],
+        [34, -15, 1.8],
+        [34, 15, 3.6],
+        [68, 0, 5.1],
+      ];
+      for (const [lx, ly, ph] of sparkles) {
+        const pulse = 0.4 + 0.6 * Math.abs(Math.sin(this.sparkleTime + ph));
+        const sx = tipX + lx * cosB - ly * sinB;
+        const sy = tipY + lx * sinB + ly * cosB;
+        const arm = 4.5 + pulse * 4.5;
+        this.flashTrail.moveTo(sx - arm, sy);
+        this.flashTrail.lineTo(sx + arm, sy);
+        this.flashTrail.moveTo(sx, sy - arm);
+        this.flashTrail.lineTo(sx, sy + arm);
+        this.flashTrail.stroke({
+          color: ph > 4 ? 0xffe680 : 0x7cf7ff,
+          width: 1.5,
+          alpha: 0.78 * pulse,
+          cap: 'round',
+        });
+      }
+    }
 
     // Tension ring & crisp percentage pill when charging power
     this.powerRing.clear();

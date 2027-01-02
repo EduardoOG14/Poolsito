@@ -49,10 +49,19 @@ export class BallVisual {
   private colorHex: number;
   private baseColorHex = 0xf2e6c9;
   private cueDotColorHex = 0x9f2a2b;
-  private skinStyle: 'classic' | 'wood' | 'holed' | 'plastic' = 'classic';
+  private skinStyle: 'classic' | 'wood' | 'holed' | 'plastic' | 'water-crystal' = 'classic';
   private activeSkinId: string | null = null;
   private readonly isStripe: boolean;
   private readonly radius: number;
+
+  // Live sloshing liquid physics state for water-filled crystal balls
+  private waterAngle = 0;
+  private waterAngVel = 0;
+  private waterPhase = Math.random() * Math.PI * 2;
+  private waterEnergy = 0.1;
+  private prevVx = 0;
+  private prevVy = 0;
+  private sparkleClock = Math.random() * Math.PI * 2;
 
   constructor(
     ball: Ball,
@@ -140,7 +149,14 @@ export class BallVisual {
     this.baseColorHex = hexToNumber(skin.baseColor);
     this.cueDotColorHex = hexToNumber(skin.cueDotColor);
     // Satin wood gets softer sheen; glossy molded plastic adds crisp white glare
-    this.overlay.alpha = this.skinStyle === 'wood' ? 0.72 : this.skinStyle === 'plastic' ? 0.92 : 1;
+    this.overlay.alpha =
+      this.skinStyle === 'wood'
+        ? 0.72
+        : this.skinStyle === 'plastic'
+          ? 0.92
+          : this.skinStyle === 'water-crystal'
+            ? 0.86
+            : 1;
     if (this.ballId !== 0) {
       const badgeR = this.radius * 0.45;
       if (this.skinStyle === 'wood') {
@@ -156,6 +172,17 @@ export class BallVisual {
         }
         this.badgeTextA.style.fill = '#26170b';
         this.badgeTextB.style.fill = '#26170b';
+      } else if (this.skinStyle === 'water-crystal') {
+        // Luminous floating anime crystal medallion badge
+        for (const badge of [this.badgeCircleA, this.badgeCircleB]) {
+          badge
+            .clear()
+            .circle(0, 0, badgeR)
+            .fill({ color: 0xe6fdff, alpha: 0.88 })
+            .stroke({ color: 0x38f2ff, width: 1.0, alpha: 0.92 });
+        }
+        this.badgeTextA.style.fill = '#08283c';
+        this.badgeTextB.style.fill = '#08283c';
       } else {
         for (const badge of [this.badgeCircleA, this.badgeCircleB]) {
           badge
@@ -170,11 +197,18 @@ export class BallVisual {
     }
   }
 
-  public sync(ball: Ball, table: TableConfig, highlighted: boolean): void {
+  public sync(
+    ball: Ball,
+    table: TableConfig,
+    highlighted: boolean,
+    dt = 1 / 60,
+  ): void {
     const visible = !ball.pocketed || ball.pocketAnim < 1;
     this.container.visible = visible;
     this.shadow.visible = visible && !ball.pocketed;
     if (!visible) return;
+
+    this.updateWaterPhysics(ball, dt);
 
     this.container.position.set(ball.x, ball.y);
 
@@ -211,7 +245,12 @@ export class BallVisual {
     const g = this.body;
     g.clear();
 
-    // Base sphere color (cue ball uses active ball set resin/wood tint)
+    // Base sphere color (cue ball uses active ball set resin/wood/crystal tint)
+    if (this.skinStyle === 'water-crystal') {
+      this.drawWaterCrystalBall(g, ball, r);
+      return;
+    }
+
     g.circle(0, 0, r + 1);
     g.fill(this.ballId === 0 ? this.baseColorHex : this.colorHex);
 
@@ -274,6 +313,171 @@ export class BallVisual {
     const [ux, uy] = quatRotateVec(ball.quat, 1, 0, 0);
     this.updateBadge(this.badgeA, px, py, pz, ux, uy, r);
     this.updateBadge(this.badgeB, -px, -py, -pz, -ux, -uy, r);
+  }
+
+  /** Damped harmonic pendulum slosh model driven by real ball acceleration & spin */
+  private updateWaterPhysics(ball: Ball, rawDt: number): void {
+    if (this.skinStyle !== 'water-crystal') return;
+    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+
+    const ax = (ball.vx - this.prevVx) / dt;
+    const ay = (ball.vy - this.prevVy) / dt;
+    this.prevVx = ball.vx;
+    this.prevVy = ball.vy;
+
+    const speed = Math.hypot(ball.vx, ball.vy);
+    const accelMag = Math.hypot(ax, ay);
+
+    // Liquid tilts OPPOSITE linear acceleration + swirls with English spin!
+    const targetTilt = Math.max(
+      -0.95,
+      Math.min(0.95, -ax * 0.00055 + ay * 0.00028 + ball.spinX * 0.42 + ball.spinY * 0.25),
+    );
+    const stiffness = 17;
+    this.waterAngVel += (targetTilt - this.waterAngle) * stiffness * dt;
+    this.waterAngVel *= Math.exp(-2.8 * dt);
+    this.waterAngle += this.waterAngVel * dt;
+
+    // Excite internal wave ripples proportional to collisions, acceleration & rolling speed
+    const targetEnergy = Math.min(
+      1.6,
+      0.16 + speed * 0.0022 + accelMag * 0.0005 + Math.abs(ball.spinX) * 0.45,
+    );
+    this.waterEnergy += (targetEnergy - this.waterEnergy) * Math.min(1, dt * 6);
+    this.waterPhase += dt * (3.8 + this.waterEnergy * 5.2);
+    this.sparkleClock += dt * 3.1;
+  }
+
+  /** Renders an anime-style translucent glass sphere filled with live sloshing ocean water */
+  private drawWaterCrystalBall(g: Graphics, ball: Ball, r: number): void {
+    const tintHex = this.ballId === 0 ? 0x62f2ff : this.colorHex;
+    const waterHex = this.ballId === 8 ? 0x0a5d8a : tintHex;
+
+    // 1. Hollow frosted glass interior backing
+    g.circle(0, 0, r + 1);
+    g.fill({ color: this.ballId === 8 ? 0x061422 : 0x0e3b54, alpha: 0.94 });
+
+    // Soft internal crystal glow core
+    g.circle(-r * 0.14, -r * 0.16, r * 0.85);
+    g.fill({ color: this.ballId === 0 ? 0xbdfbff : tintHex, alpha: 0.22 });
+
+    // 2. Clipped animated sloshing water polygon tilted by waterAngle!
+    const cosA = Math.cos(this.waterAngle);
+    const sinA = Math.sin(this.waterAngle);
+    const baseFillY = r * 0.02; // ~50%–55% filled so slosh reads dramatically!
+    const waveAmp = r * (0.055 + Math.min(0.24, this.waterEnergy * 0.14));
+    const steps = 16;
+
+    const toWorld = (lx: number, ly: number): [number, number] => [
+      lx * cosA - ly * sinA,
+      lx * sinA + ly * cosA,
+    ];
+
+    const surfacePts: Array<[number, number]> = [];
+    for (let i = 0; i <= steps; i++) {
+      const u = (i / steps) * 2 - 1;
+      const lx = u * r * 1.18;
+      const wave =
+        Math.sin(u * 4.2 + this.waterPhase) * waveAmp +
+        Math.cos(u * 7.5 - this.waterPhase * 1.3) * waveAmp * 0.35;
+      surfacePts.push(toWorld(lx, baseFillY + wave));
+    }
+
+    // Fill deep liquid body below the waving meniscus
+    surfacePts.forEach(([px, py], i) => {
+      if (i === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    });
+    const [bRightX, bRightY] = toWorld(r * 1.25, r * 1.35);
+    const [bLeftX, bLeftY] = toWorld(-r * 1.25, r * 1.35);
+    g.lineTo(bRightX, bRightY);
+    g.lineTo(bLeftX, bLeftY);
+    g.closePath();
+    g.fill({ color: waterHex, alpha: 0.78 });
+
+    // Bright shimmering cyan-white foam meniscus line along the sloshing wave top
+    surfacePts.forEach(([px, py], i) => {
+      if (i === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    });
+    g.stroke({ color: 0xe6ffff, width: 1.9, alpha: 0.92, cap: 'round' });
+
+    // 3. Rising animated bubbles trapped inside the sloshing liquid
+    for (let b = 0; b < 4; b++) {
+      const cycle = ((this.waterPhase * 0.14 + b * 0.27 + this.ballId * 0.19) % 1);
+      const bx = (Math.sin(b * 3.1 + this.waterPhase * 0.35) * 0.48) * r;
+      const by = (r * 0.85) - cycle * (r * 0.92);
+      const [wx, wy] = toWorld(bx, by);
+      const br = r * (0.065 + (b % 2) * 0.035);
+      g.circle(wx, wy, br);
+      g.fill({ color: 0xffffff, alpha: 0.55 * (1 - cycle * 0.45) });
+    }
+
+    // 4. Striped crystal balls (9..15): radiant golden & cyan equatorial crystal band!
+    if (this.isStripe) {
+      const segs = 24;
+      for (const latY of [-0.42, 0.42]) {
+        const ringR = Math.sqrt(Math.max(0.01, 1 - latY * latY));
+        let drawing = false;
+        for (let s = 0; s <= segs; s++) {
+          const lon = (s / segs) * Math.PI * 2;
+          const [px, py, pz] = quatRotateVec(
+            ball.quat,
+            ringR * Math.cos(lon),
+            latY,
+            ringR * Math.sin(lon),
+          );
+          if (pz >= -0.02) {
+            if (!drawing) {
+              g.moveTo(px * r, py * r);
+              drawing = true;
+            } else {
+              g.lineTo(px * r, py * r);
+            }
+          } else {
+            drawing = false;
+          }
+        }
+        g.stroke({ color: 0xf5d673, width: 2.0, alpha: 0.88, cap: 'round' });
+      }
+    }
+
+    // 5. Crisp cue-ball aqua energy dots OR floating number badges
+    if (this.ballId === 0) {
+      const axes: Array<[number, number, number]> = [
+        [1, 0, 0],
+        [-1, 0, 0],
+        [0, 1, 0],
+        [0, -1, 0],
+        [0, 0, 1],
+        [0, 0, -1],
+      ];
+      for (const [ax, ay, az] of axes) {
+        const [px, py, pz] = quatRotateVec(ball.quat, ax, ay, az);
+        if (pz <= 0.06) continue;
+        g.circle(px * r, py * r, r * 0.145 * (0.45 + 0.55 * pz));
+        g.fill({ color: 0x38f2ff, alpha: 0.85 * pz });
+      }
+    } else {
+      const [px, py, pz] = quatRotateVec(ball.quat, 0, 0, 1);
+      const [ux, uy] = quatRotateVec(ball.quat, 1, 0, 0);
+      this.updateBadge(this.badgeA, px, py, pz, ux, uy, r);
+      this.updateBadge(this.badgeB, -px, -py, -pz, -ux, -uy, r);
+    }
+
+    // 6. Anime crystal glass outer Fresnel rim & twinkling 4-point star sparkle
+    g.circle(0, 0, r - 0.8);
+    g.stroke({ color: 0x9cf9ff, width: 1.4, alpha: 0.68 });
+
+    const spAlpha = 0.45 + Math.sin(this.sparkleClock) * 0.35;
+    const sx = -r * 0.38;
+    const sy = -r * 0.40;
+    const arm = r * (0.20 + Math.sin(this.sparkleClock) * 0.06);
+    g.moveTo(sx - arm, sy);
+    g.lineTo(sx + arm, sy);
+    g.moveTo(sx, sy - arm);
+    g.lineTo(sx, sy + arm);
+    g.stroke({ color: 0xffffff, width: 1.35, alpha: spAlpha, cap: 'round' });
   }
 
   /** Draws subtle injection-molded plastic seam line + crisp glossy sheen */

@@ -5,6 +5,7 @@ import {
   LEAGUES,
   REWARDS,
   SHOP_SETS,
+  SPECIAL_SETS,
   TOURNAMENT_WINS_REQUIRED,
 } from '../core/constants.ts';
 import type {
@@ -22,6 +23,7 @@ import type {
   PlayerIndex,
   ProgressData,
   ShopSetId,
+  SpecialSetId,
 } from '../core/types.ts';
 
 const STORAGE_KEY = 'pool8ball_progress_v1';
@@ -171,6 +173,49 @@ export class ProgressStore {
     this.data.selectedBallSet = set.ballSetId;
     this.save();
     return { ok: true, price };
+  }
+
+  public isSpecialSetOwned(id: SpecialSetId): boolean {
+    const set = SPECIAL_SETS.find((s) => s.id === id);
+    if (!set) return false;
+    return (
+      this.data.unlockedFelts.includes(set.feltId) &&
+      this.data.unlockedCues.includes(set.cueId) &&
+      this.data.unlockedBallSets.includes(set.ballSetId)
+    );
+  }
+
+  public buySpecialSet(id: SpecialSetId): { ok: boolean; reason?: string } {
+    const set = SPECIAL_SETS.find((s) => s.id === id);
+    if (!set) return { ok: false, reason: 'Especial no encontrado' };
+
+    if (this.isSpecialSetOwned(id)) {
+      this.data.selectedFelt = set.feltId;
+      this.data.selectedCue = set.cueId;
+      this.data.selectedBallSet = set.ballSetId;
+      this.save();
+      return { ok: true };
+    }
+
+    if (this.data.coins < set.cost) {
+      return { ok: false, reason: `Necesitas ${set.cost} monedas` };
+    }
+
+    this.data.coins -= set.cost;
+    if (!this.data.unlockedFelts.includes(set.feltId)) {
+      this.data.unlockedFelts.push(set.feltId);
+    }
+    if (!this.data.unlockedCues.includes(set.cueId)) {
+      this.data.unlockedCues.push(set.cueId);
+    }
+    if (!this.data.unlockedBallSets.includes(set.ballSetId)) {
+      this.data.unlockedBallSets.push(set.ballSetId);
+    }
+    this.data.selectedFelt = set.feltId;
+    this.data.selectedCue = set.cueId;
+    this.data.selectedBallSet = set.ballSetId;
+    this.save();
+    return { ok: true };
   }
 
   public getSettings(): GameSettings {

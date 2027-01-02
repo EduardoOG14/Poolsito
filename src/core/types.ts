@@ -183,9 +183,20 @@ export interface MatchResult {
   timestamp: number;
 }
 
-export type CueSkinId = 'classic-maple' | 'club-teal' | 'obsidian-gold' | 'carbon-orange';
-export type BallSkinId = 'vintage-cream' | 'carved-wood' | 'swiss-holes' | 'toy-plastic';
+export type CueSkinId =
+  | 'classic-maple'
+  | 'club-teal'
+  | 'obsidian-gold'
+  | 'carbon-orange'
+  | 'poseidon-trident';
+export type BallSkinId =
+  | 'vintage-cream'
+  | 'carved-wood'
+  | 'swiss-holes'
+  | 'toy-plastic'
+  | 'crystal-water';
 export type ShopSetId = 'set-urban' | 'set-salon' | 'set-club';
+export type SpecialSetId = 'special-atlantis';
 export type AimGuideMode = 'full' | 'short' | 'off';
 
 export interface ShopSet {
@@ -199,12 +210,25 @@ export interface ShopSet {
   cost: number;
 }
 
+export interface SpecialSet {
+  id: SpecialSetId;
+  name: string;
+  tagline: string;
+  description: string;
+  feltId: FeltThemeId;
+  cueId: CueSkinId;
+  ballSetId: BallSkinId;
+  cost: number;
+  vfxTheme: 'water';
+  accentColor: string;
+}
+
 export interface BallSkin {
   id: BallSkinId;
   name: string;
   description: string;
-  /** Rendering style: classic resin balls, carved wood, perforated holed, or glossy toy plastic */
-  style?: 'classic' | 'wood' | 'holed' | 'plastic';
+  /** Rendering style: classic resin balls, carved wood, perforated holed, glossy plastic, or water-filled crystal */
+  style?: 'classic' | 'wood' | 'holed' | 'plastic' | 'water-crystal';
   /** Base resin color for white/stripe caps and cue ball */
   baseColor: string;
   /** Pro-Cup spin dots on the cue ball */
@@ -212,11 +236,14 @@ export interface BallSkin {
   /** Color override for ball IDs 0..15 */
   colors: Record<number, string>;
   cost: number;
+  /** If true, exclusive to TIENDA -> ESPECIALES (never listed individually in Bolas) */
+  specialOnly?: boolean;
 }
 
 export interface CueSkin {
   id: CueSkinId;
   name: string;
+  style?: 'classic' | 'trident';
   shaftColor: string;
   buttColor: string;
   woodDark: string;
@@ -229,6 +256,8 @@ export interface CueSkin {
   tipColor: string;
   leatherTipColor: string;
   cost: number;
+  /** If true, exclusive to TIENDA -> ESPECIALES (never listed individually in Palos) */
+  specialOnly?: boolean;
 }
 
 export interface GameSettings {
@@ -264,13 +293,14 @@ export interface ProgressData {
   updatedAt: number;
 }
 
-export type TableWearStyle = 'clean' | 'worn' | 'ruined' | 'neon' | 'luxury';
+export type TableWearStyle = 'clean' | 'worn' | 'ruined' | 'neon' | 'luxury' | 'atlantis';
 
 export type FeltThemeId =
   | 'classic-green'
   | 'tournament-blue'
   | 'burgundy-red'
   | 'slate-obsidian'
+  | 'special-atlantis-table'
   | 'league-1-rusty'
   | 'league-2-cantina'
   | 'league-3-tasca'
@@ -301,4 +331,6 @@ export interface FeltTheme {
   wearStyle?: TableWearStyle;
   /** If set, this table is unlocked by winning the corresponding league tournament */
   unlockLeagueTier?: number;
+  /** If true, exclusive to TIENDA -> ESPECIALES (never listed individually in Mesas) */
+  specialOnly?: boolean;
 }
