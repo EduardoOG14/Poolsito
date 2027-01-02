@@ -22,11 +22,11 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Unificado el primer tier de los 9 artículos comprables en TIENDA a 250 monedas (3 mesas, 3 palos y 3 juegos de bolas).",
+    "Añadida pestaña SETS en TIENDA con 3 paquetes (tapete + palo + bolas) con 20% de descuento y ajuste dinámico si ya posees parte del set: Set Urbano, Set Salón y Set Club.",
+    "Unificado el primer tier de los 9 artículos comprables en TIENDA a 250 monedas.",
     "En modo Práctica, al entronerar todas las bolas la mesa se reinicia automáticamente tras 1 segundo como partida nueva.",
     "Añadidas bolas Plástico Brillante, Perforadas (agujeros 3D), mesa Pizarra Grafito y palo Carbón Naranja en TIENDA.",
-    "Elevado el realismo de bolas y tacos (sombreado 128x128 con reflejo de lámpara, rebote del paño y tacos 3x).",
-    "Ocultados los tapetes exclusivos de torneos en TIENDA y dejadas Marfil Vintage por defecto junto a Madera Tallada."
+    "Elevado el realismo de bolas y tacos (sombreado 128x128 y tacos 3x)."
   ],
   "agents_involved": [
     "Antigravity"

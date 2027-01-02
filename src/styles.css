@@ -826,6 +826,17 @@ body,
   grid-template-columns: repeat(3, 1fr);
 }
 
+.shop-tabs.shop-tabs-4 {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.shop-tabs.shop-tabs-4 .shop-tab {
+  padding: 8px 6px;
+  font-size: 11.5px;
+  gap: 5px;
+}
+
 .shop-tab {
   display: flex;
   align-items: center;
@@ -1076,6 +1087,78 @@ body,
 
 .shop-empty strong {
   color: var(--brass-hi);
+}
+
+.sets-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.set-card-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 10px 9px 11px;
+}
+
+.set-discount-badge {
+  position: absolute;
+  top: -6px;
+  right: 6px;
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  color: #052212;
+  border: 1px solid #bbf7d0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  z-index: 2;
+}
+
+.set-preview-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 3px;
+}
+
+.set-preview-stack .ball-set-preview {
+  margin-bottom: 0;
+}
+
+.set-items-label {
+  font-size: 9.5px;
+  line-height: 1.25;
+  color: var(--text-muted);
+  min-height: 24px;
+}
+
+.set-price-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+
+.set-old-price {
+  color: rgba(156, 180, 168, 0.65);
+  font-size: 10px;
+}
+
+.set-price-row b {
+  color: var(--brass-hi);
+  font-weight: 900;
+}
+
+.set-partial {
+  font-style: normal;
+  font-size: 9.5px;
+  color: #86efac;
 }
 
 .shop-feedback {

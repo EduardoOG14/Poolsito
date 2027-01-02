@@ -6,6 +6,7 @@ import type {
   FeltTheme,
   League,
   Pocket,
+  ShopSet,
   TableConfig,
 } from './types.ts';
 
@@ -650,6 +651,36 @@ export const CUE_SKINS: CueSkin[] = [
     tipColor: '#f97316',
     leatherTipColor: '#2a1d16',
     cost: 250,
+  },
+];
+
+export const SHOP_SETS: ShopSet[] = [
+  {
+    id: 'set-urban',
+    name: 'Set Urbano',
+    description: 'Pizarra Grafito · Carbón Naranja · Perforadas',
+    feltId: 'slate-obsidian',
+    cueId: 'carbon-orange',
+    ballSetId: 'swiss-holes',
+    cost: 600,
+  },
+  {
+    id: 'set-salon',
+    name: 'Set Salón',
+    description: 'Neón Burdeos · Obsidiana Oro · Plástico Brillante',
+    feltId: 'burgundy-red',
+    cueId: 'obsidian-gold',
+    ballSetId: 'toy-plastic',
+    cost: 600,
+  },
+  {
+    id: 'set-club',
+    name: 'Set Club',
+    description: 'Zafiro Torneo · Esmeralda Pro · Madera Tallada',
+    feltId: 'tournament-blue',
+    cueId: 'club-teal',
+    ballSetId: 'carved-wood',
+    cost: 600,
   },
 ];
 

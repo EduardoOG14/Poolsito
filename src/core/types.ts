@@ -185,7 +185,19 @@ export interface MatchResult {
 
 export type CueSkinId = 'classic-maple' | 'club-teal' | 'obsidian-gold' | 'carbon-orange';
 export type BallSkinId = 'vintage-cream' | 'carved-wood' | 'swiss-holes' | 'toy-plastic';
+export type ShopSetId = 'set-urban' | 'set-salon' | 'set-club';
 export type AimGuideMode = 'full' | 'short' | 'off';
+
+export interface ShopSet {
+  id: ShopSetId;
+  name: string;
+  description: string;
+  feltId: FeltThemeId;
+  cueId: CueSkinId;
+  ballSetId: BallSkinId;
+  /** Bundle price when none of the 3 items are owned yet */
+  cost: number;
+}
 
 export interface BallSkin {
   id: BallSkinId;

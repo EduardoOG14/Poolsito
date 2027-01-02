@@ -4,6 +4,7 @@ import {
   FELT_THEMES,
   LEAGUES,
   REWARDS,
+  SHOP_SETS,
   TOURNAMENT_WINS_REQUIRED,
 } from '../core/constants.ts';
 import type {
@@ -20,6 +21,7 @@ import type {
   MatchResult,
   PlayerIndex,
   ProgressData,
+  ShopSetId,
 } from '../core/types.ts';
 
 const STORAGE_KEY = 'pool8ball_progress_v1';
@@ -117,6 +119,58 @@ export class ProgressStore {
     this.data.selectedBallSet = id;
     this.save();
     return { ok: true };
+  }
+
+  public getShopSetPrice(id: ShopSetId): { price: number; original: number; missingCount: number } {
+    const set = SHOP_SETS.find((s) => s.id === id);
+    if (!set) return { price: 0, original: 0, missingCount: 0 };
+
+    const missingFelt = !this.data.unlockedFelts.includes(set.feltId);
+    const missingCue = !this.data.unlockedCues.includes(set.cueId);
+    const missingBall = !this.data.unlockedBallSets.includes(set.ballSetId);
+    const missingCount = Number(missingFelt) + Number(missingCue) + Number(missingBall);
+    if (missingCount === 0) return { price: 0, original: 0, missingCount: 0 };
+
+    const feltCost = missingFelt ? (FELT_THEMES.find((t) => t.id === set.feltId)?.cost ?? 250) : 0;
+    const cueCost = missingCue ? (CUE_SKINS.find((c) => c.id === set.cueId)?.cost ?? 250) : 0;
+    const ballCost = missingBall ? (BALL_SKINS.find((b) => b.id === set.ballSetId)?.cost ?? 250) : 0;
+    const original = feltCost + cueCost + ballCost;
+    const price = missingCount === 3 ? set.cost : Math.round(original * 0.8);
+    return { price, original, missingCount };
+  }
+
+  public buyShopSet(id: ShopSetId): { ok: boolean; reason?: string; price?: number } {
+    const set = SHOP_SETS.find((s) => s.id === id);
+    if (!set) return { ok: false, reason: 'Set no encontrado' };
+
+    const { price, missingCount } = this.getShopSetPrice(id);
+    if (missingCount === 0) {
+      this.data.selectedFelt = set.feltId;
+      this.data.selectedCue = set.cueId;
+      this.data.selectedBallSet = set.ballSetId;
+      this.save();
+      return { ok: true, price: 0 };
+    }
+
+    if (this.data.coins < price) {
+      return { ok: false, reason: `Necesitas ${price} monedas` };
+    }
+
+    this.data.coins -= price;
+    if (!this.data.unlockedFelts.includes(set.feltId)) {
+      this.data.unlockedFelts.push(set.feltId);
+    }
+    if (!this.data.unlockedCues.includes(set.cueId)) {
+      this.data.unlockedCues.push(set.cueId);
+    }
+    if (!this.data.unlockedBallSets.includes(set.ballSetId)) {
+      this.data.unlockedBallSets.push(set.ballSetId);
+    }
+    this.data.selectedFelt = set.feltId;
+    this.data.selectedCue = set.cueId;
+    this.data.selectedBallSet = set.ballSetId;
+    this.save();
+    return { ok: true, price };
   }
 
   public getSettings(): GameSettings {
@@ -400,6 +454,7 @@ export class ProgressStore {
           ...(parsed.settings ?? {}),
         },
         history: Array.isArray(parsed.history) ? parsed.history : [],
+      };
       };
     } catch {
       return createDefaultProgress();
