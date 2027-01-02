@@ -564,73 +564,82 @@ export function createPocketRimOverlayTexture(
 }
 
 /**
- * Reusable glossy 2.5D shading + rim light + sharp specular highlight overlaid on every ball.
- * One shared GPU texture for all 16 balls = ultra-low draw calls and memory.
+ * Reusable realistic 2.5D phenolic sphere lighting overlay (128x128):
+ * - Soft overhead billiard-lamp shade reflection (never a harsh white dot)
+ * - Subtle warm felt bounce light on the lower hemisphere
+ * - Deep grounded sphere rim darkening for solid physical weight
  */
-export function createBallOverlayTexture(diameter = 64): Texture {
+export function createBallOverlayTexture(diameter = 128): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = diameter;
   canvas.height = diameter;
   const ctx = canvas.getContext('2d')!;
   const r = diameter * 0.5;
 
-  // Spherical ambient shading (warm subtle top-left lift, grounded dark edge)
+  // Physical directional sphere lighting (zenith warm lamp slightly top-left)
   const shade = ctx.createRadialGradient(
-    r * 0.72,
+    r * 0.78,
     r * 0.68,
-    r * 0.12,
+    r * 0.08,
     r,
     r,
     r,
   );
-  shade.addColorStop(0, 'rgba(255, 245, 224, 0.05)');
-  shade.addColorStop(0.56, 'rgba(0, 0, 0, 0)');
-  shade.addColorStop(0.86, 'rgba(0, 0, 0, 0.25)');
-  shade.addColorStop(1, 'rgba(0, 0, 0, 0.52)');
+  shade.addColorStop(0, 'rgba(255, 247, 228, 0.08)');
+  shade.addColorStop(0.45, 'rgba(0, 0, 0, 0)');
+  shade.addColorStop(0.78, 'rgba(10, 8, 6, 0.22)');
+  shade.addColorStop(0.93, 'rgba(6, 5, 4, 0.44)');
+  shade.addColorStop(1, 'rgba(0, 0, 0, 0.64)');
   ctx.fillStyle = shade;
   ctx.beginPath();
   ctx.arc(r, r, r, 0, Math.PI * 2);
   ctx.fill();
 
-  // Subtle warm bottom rim bounce light
-  ctx.strokeStyle = 'rgba(255, 238, 204, 0.08)';
-  ctx.lineWidth = diameter * 0.025;
-  ctx.beginPath();
-  ctx.arc(r, r, r * 0.89, Math.PI * 0.18, Math.PI * 0.58);
-  ctx.stroke();
-
-  // Soft warm satin specular highlight (toned down to match vintage bar lighting)
+  // Soft overhead rectangular-lamp softbox reflection curved subtly along top hemisphere
   ctx.save();
-  ctx.translate(r * 0.64, r * 0.58);
-  ctx.rotate(-Math.PI * 0.22);
-  const specGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.19);
-  specGrad.addColorStop(0, 'rgba(255, 248, 232, 0.32)');
-  specGrad.addColorStop(0.55, 'rgba(255, 244, 220, 0.14)');
-  specGrad.addColorStop(1, 'rgba(255, 244, 220, 0)');
-  ctx.fillStyle = specGrad;
+  ctx.translate(r * 0.72, r * 0.54);
+  ctx.rotate(-Math.PI * 0.16);
+  const lampRefl = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.28);
+  lampRefl.addColorStop(0, 'rgba(255, 248, 232, 0.24)');
+  lampRefl.addColorStop(0.48, 'rgba(255, 242, 214, 0.10)');
+  lampRefl.addColorStop(1, 'rgba(255, 242, 214, 0)');
+  ctx.fillStyle = lampRefl;
   ctx.beginPath();
-  ctx.ellipse(0, 0, r * 0.19, r * 0.11, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, r * 0.26, r * 0.12, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // Tiny soft secondary glint
-  ctx.fillStyle = 'rgba(255, 246, 226, 0.14)';
+  // Faint warm cloth bounce kissing the bottom curve (grounds balls directly onto table)
+  const bounce = ctx.createRadialGradient(r * 1.15, r * 1.48, r * 0.05, r * 1.05, r * 1.25, r * 0.62);
+  bounce.addColorStop(0, 'rgba(195, 215, 190, 0.12)');
+  bounce.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = bounce;
   ctx.beginPath();
-  ctx.arc(r * 0.46, r * 0.80, r * 0.045, 0, Math.PI * 2);
+  ctx.arc(r, r, r, 0, Math.PI * 2);
   ctx.fill();
+
+  // Inner subtle curvature occlusion ring
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
+  ctx.lineWidth = diameter * 0.02;
+  ctx.beginPath();
+  ctx.arc(r, r, r * 0.98, 0, Math.PI * 2);
+  ctx.stroke();
 
   return Texture.from(canvas);
 }
 
-export function createShadowTexture(diameter = 64): Texture {
+export function createShadowTexture(diameter = 128): Texture {
   const canvas = document.createElement('canvas');
   canvas.width = diameter;
   canvas.height = diameter;
   const ctx = canvas.getContext('2d')!;
   const r = diameter * 0.5;
-  const grad = ctx.createRadialGradient(r, r, r * 0.14, r, r, r);
-  grad.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
-  grad.addColorStop(0.62, 'rgba(0, 0, 0, 0.34)');
+
+  // Tight dark ambient occlusion core directly beneath the heavy sphere + soft outer penumbra
+  const grad = ctx.createRadialGradient(r, r, r * 0.06, r, r, r);
+  grad.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
+  grad.addColorStop(0.42, 'rgba(0, 0, 0, 0.46)');
+  grad.addColorStop(0.72, 'rgba(0, 0, 0, 0.18)');
   grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = grad;
   ctx.beginPath();

@@ -97,256 +97,310 @@ function buildCueCanvas(skin: CueSkin, scale = 2): HTMLCanvasElement {
   traceFullSilhouette();
   ctx.clip();
 
-  // 1. Worn Layered Leather Tip (0..7) with chalk-dusted striking dome
+  // 1. Real Layered Pigskin Tip (0..7) + Red/Black Fiber Pad + Master-Chalk Dust Crown
   traceSegment(0, ferruleStart);
   ctx.fillStyle = skin.leatherTipColor;
   ctx.fill();
 
-  // Fine compressed pigskin laminations
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
-  ctx.lineWidth = 0.7;
-  for (const lx of [3.2, 5.1]) {
+  // Compressed dark pigskin laminations (6-8 ply Kamui/Moori style)
+  for (let lx = 2.0; lx < ferruleStart - 1.2; lx += 1.05) {
+    ctx.strokeStyle =
+      Math.round(lx * 2) % 2 === 0 ? 'rgba(0, 0, 0, 0.42)' : 'rgba(210, 175, 130, 0.16)';
+    ctx.lineWidth = 0.55;
     ctx.beginPath();
     ctx.moveTo(lx, -5);
     ctx.lineTo(lx, 5);
     ctx.stroke();
   }
 
-  // Worn powdery chalk coating along the domed tip crown
-  const chalkGrad = ctx.createRadialGradient(1.2, 0, 0.5, 2.2, 0, 5.2);
+  // Classic thin red/black fiber pad between leather tip & ferrule
+  ctx.fillStyle = '#4f1b17';
+  ctx.fillRect(ferruleStart - 1.2, -5, 1.0, 10);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.fillRect(ferruleStart - 0.3, -5, 0.4, 10);
+
+  // Subtle dusty blue chalk crown concentrated on the striking face (realistic, not neon!)
+  const chalkGrad = ctx.createRadialGradient(0.9, 0, 0.3, 1.6, 0, 3.8);
   chalkGrad.addColorStop(0, skin.tipColor);
-  chalkGrad.addColorStop(0.58, `${skin.tipColor}b8`);
+  chalkGrad.addColorStop(0.55, `${skin.tipColor}88`);
   chalkGrad.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = chalkGrad;
-  ctx.fillRect(0, -5, 6.2, 10);
+  ctx.fillRect(0, -4, 4.4, 8);
 
-  // Subtle dusty chalk wear flecks on leather wall
-  ctx.fillStyle = '#bae6fd';
-  for (let i = 0; i < 12; i++) {
-    ctx.globalAlpha = 0.18 + rand() * 0.25;
-    ctx.fillRect(0.6 + rand() * 4.5, (rand() - 0.5) * 5.2, 0.8, 0.6);
+  // Micro-scuffed suede leather edge texture
+  for (let i = 0; i < 18; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(186, 214, 232, 0.22)' : 'rgba(15, 8, 4, 0.28)';
+    ctx.fillRect(0.6 + rand() * 5.0, (rand() - 0.5) * 5.2, 0.65, 0.55);
   }
-  ctx.globalAlpha = 1;
 
-  // 2. Ivory / Juma Ferrule (7..18)
+  // 2. Turned Bone-Ivory / Juma Ferrule (7..18)
   traceSegment(ferruleStart, ferruleEnd);
   const ferGrad = ctx.createLinearGradient(0, -4, 0, 4);
-  ferGrad.addColorStop(0, '#ded6c5');
-  ferGrad.addColorStop(0.32, '#fffdf7');
-  ferGrad.addColorStop(0.65, '#ece4d4');
-  ferGrad.addColorStop(1, '#9d9381');
+  ferGrad.addColorStop(0, '#cfc5b2');
+  ferGrad.addColorStop(0.28, '#f5eee0');
+  ferGrad.addColorStop(0.52, '#e6dcc9');
+  ferGrad.addColorStop(0.84, '#b8ac98');
+  ferGrad.addColorStop(1, '#847967');
   ctx.fillStyle = ferGrad;
   ctx.fill();
 
+  // Subtle turned-lathe micro-banding on ferrule
+  ctx.strokeStyle = 'rgba(110, 96, 76, 0.14)';
+  ctx.lineWidth = 0.45;
+  for (const fx of [9.5, 12.2, 14.8]) {
+    ctx.beginPath();
+    ctx.moveTo(fx, -4);
+    ctx.lineTo(fx, 4);
+    ctx.stroke();
+  }
+
   // Faint chalk smudge right at ferrule lip from repeated chalking
-  const smudge = ctx.createLinearGradient(ferruleStart, 0, ferruleStart + 5, 0);
-  smudge.addColorStop(0, `${skin.tipColor}55`);
+  const smudge = ctx.createLinearGradient(ferruleStart, 0, ferruleStart + 5.5, 0);
+  smudge.addColorStop(0, `${skin.tipColor}48`);
   smudge.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = smudge;
-  ctx.fillRect(ferruleStart, -4, 5, 8);
+  ctx.fillRect(ferruleStart, -4, 5.5, 8);
 
-  // Thin crisp seam between ferrule and shaft
-  ctx.fillStyle = 'rgba(40, 28, 16, 0.55)';
-  ctx.fillRect(ferruleEnd - 0.7, -5, 0.9, 10);
+  // Crisp dark ferrule-to-shaft glue seam
+  ctx.fillStyle = 'rgba(32, 20, 10, 0.62)';
+  ctx.fillRect(ferruleEnd - 0.65, -5, 0.75, 10);
 
-  // 3. Hard-Rock Maple Shaft (18..224) with fine natural wood grain & chalk bluing wear
+  // 3. Seasoned Hard-Rock / Birdseye Maple Shaft (18..224)
   traceSegment(ferruleEnd, collarStart);
   const shaftGrad = ctx.createLinearGradient(0, -5, 0, 5);
-  shaftGrad.addColorStop(0, shadeHex(skin.shaftColor, -0.18));
-  shaftGrad.addColorStop(0.32, shadeHex(skin.shaftColor, 0.24));
-  shaftGrad.addColorStop(0.62, skin.shaftColor);
-  shaftGrad.addColorStop(1, shadeHex(skin.shaftColor, -0.34));
+  shaftGrad.addColorStop(0, shadeHex(skin.shaftColor, -0.26));
+  shaftGrad.addColorStop(0.26, shadeHex(skin.shaftColor, 0.16));
+  shaftGrad.addColorStop(0.46, shadeHex(skin.shaftColor, 0.06));
+  shaftGrad.addColorStop(0.76, shadeHex(skin.shaftColor, -0.18));
+  shaftGrad.addColorStop(1, shadeHex(skin.shaftColor, -0.44));
   ctx.fillStyle = shaftGrad;
   ctx.fill();
 
-  // Longitudinal maple wood grain lines
-  ctx.lineWidth = 0.65;
-  for (let i = 0; i < 9; i++) {
-    const baseY = -4.2 + i * 1.05;
+  // Organic longitudinal maple grain rays + subtle cathedral arches
+  for (let i = 0; i < 13; i++) {
+    const baseY = -4.6 + i * 0.78;
     ctx.strokeStyle =
-      i % 2 === 0 ? 'rgba(92, 54, 20, 0.14)' : 'rgba(255, 240, 210, 0.16)';
+      i % 3 === 0
+        ? 'rgba(84, 48, 18, 0.18)'
+        : i % 2 === 0
+          ? 'rgba(110, 68, 28, 0.10)'
+          : 'rgba(255, 240, 210, 0.11)';
+    ctx.lineWidth = i % 3 === 0 ? 0.65 : 0.45;
     ctx.beginPath();
     ctx.moveTo(ferruleEnd, baseY);
-    for (let x = ferruleEnd; x <= collarStart; x += 26) {
-      ctx.lineTo(x, baseY + Math.sin(x * 0.045 + i * 1.7) * 0.45);
+    for (let x = ferruleEnd; x <= collarStart; x += 22) {
+      ctx.lineTo(x, baseY + Math.sin(x * 0.042 + i * 1.9) * 0.42);
     }
     ctx.stroke();
   }
 
-  // Subtle seasoned patina / chalk wear darkening near the bridge area (18..90)
-  const wearGrad = ctx.createLinearGradient(ferruleEnd, 0, 92, 0);
-  wearGrad.addColorStop(0, 'rgba(65, 92, 110, 0.20)');
-  wearGrad.addColorStop(0.38, 'rgba(90, 72, 52, 0.10)');
+  // Subtle birdseye maple speckles along the shaft
+  for (let i = 0; i < 24; i++) {
+    const bx = ferruleEnd + 14 + rand() * (collarStart - ferruleEnd - 24);
+    const by = (rand() - 0.5) * 6.8;
+    ctx.fillStyle = 'rgba(92, 52, 20, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 1.3 + rand() * 1.1, 0.45 + rand() * 0.25, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Natural seasoned chalk-bluing patina along bridge stroke zone (18..105)
+  const wearGrad = ctx.createLinearGradient(ferruleEnd, 0, 108, 0);
+  wearGrad.addColorStop(0, 'rgba(60, 88, 108, 0.24)');
+  wearGrad.addColorStop(0.32, 'rgba(82, 68, 52, 0.13)');
+  wearGrad.addColorStop(0.7, 'rgba(82, 68, 52, 0.05)');
   wearGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = wearGrad;
-  ctx.fillRect(ferruleEnd, -6, 76, 12);
+  ctx.fillRect(ferruleEnd, -6, 92, 12);
 
-  // 4. Joint Collar & Classic Decorative Ringwork (224..240)
+  // 4. Brushed Metallic Piloted Joint Collar + Twin Railroad Stitch Ringwork (224..240)
   traceSegment(collarStart, collarEnd);
   const colGrad = ctx.createLinearGradient(0, -6, 0, 6);
-  colGrad.addColorStop(0, shadeHex(skin.collarColor, -0.25));
-  colGrad.addColorStop(0.3, shadeHex(skin.collarColor, 0.42));
-  colGrad.addColorStop(0.6, skin.collarColor);
-  colGrad.addColorStop(1, shadeHex(skin.collarColor, -0.46));
+  colGrad.addColorStop(0, shadeHex(skin.collarColor, -0.35));
+  colGrad.addColorStop(0.18, shadeHex(skin.collarColor, 0.25));
+  colGrad.addColorStop(0.32, shadeHex(skin.collarColor, 0.52));
+  colGrad.addColorStop(0.46, shadeHex(skin.collarColor, -0.15));
+  colGrad.addColorStop(0.68, skin.collarColor);
+  colGrad.addColorStop(1, shadeHex(skin.collarColor, -0.56));
   ctx.fillStyle = colGrad;
   ctx.fill();
 
-  // Twin phenolic black accent rings framing the joint screw line
-  ctx.fillStyle = '#0e1014';
-  ctx.fillRect(collarStart, -7, 2.2, 14);
-  ctx.fillRect(collarStart + 7.2, -7, 1.4, 14);
-  ctx.fillRect(collarEnd - 2.4, -7, 2.4, 14);
+  // Phenolic black collar rings + fine silver/ivory railroad stitch dashes
+  ctx.fillStyle = '#0d0f13';
+  ctx.fillRect(collarStart, -7, 2.8, 14);
+  ctx.fillRect(collarStart + 7.4, -7, 1.3, 14);
+  ctx.fillRect(collarEnd - 3.2, -7, 3.2, 14);
+  ctx.fillStyle = 'rgba(244, 236, 214, 0.72)';
+  for (let ry = -4.5; ry <= 4.5; ry += 2.2) {
+    ctx.fillRect(collarStart + 0.8, ry, 1.2, 0.8);
+    ctx.fillRect(collarEnd - 2.2, ry, 1.2, 0.8);
+  }
 
-  // 5. Forearm Hardwood with Classic 4-Point Inlaid Veneer Daggers (240..294)
+  // 5. Forearm Hardwood with Classic Hand-Spliced 4-Point Veneer Daggers (240..294)
   traceSegment(collarEnd, forearmEnd);
   const buttGrad = ctx.createLinearGradient(0, -8, 0, 8);
-  buttGrad.addColorStop(0, shadeHex(skin.buttColor, -0.22));
-  buttGrad.addColorStop(0.3, shadeHex(skin.buttColor, 0.26));
-  buttGrad.addColorStop(0.62, skin.buttColor);
+  buttGrad.addColorStop(0, shadeHex(skin.buttColor, -0.28));
+  buttGrad.addColorStop(0.28, shadeHex(skin.buttColor, 0.20));
+  buttGrad.addColorStop(0.55, skin.buttColor);
   buttGrad.addColorStop(1, skin.woodDark);
   ctx.fillStyle = buttGrad;
   ctx.fill();
 
-  // Hardwood grain streaks on forearm
-  ctx.strokeStyle = 'rgba(255, 225, 190, 0.08)';
-  ctx.lineWidth = 0.7;
-  for (let i = 0; i < 6; i++) {
-    const gy = -5 + i * 2;
+  // Fine hardwood grain pores on forearm
+  for (let i = 0; i < 9; i++) {
+    const gy = -5.6 + i * 1.4;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 224, 186, 0.06)' : 'rgba(10, 5, 2, 0.22)';
+    ctx.lineWidth = 0.55;
     ctx.beginPath();
     ctx.moveTo(collarEnd, gy);
-    ctx.quadraticCurveTo(266, gy + (rand() - 0.5) * 1.4, forearmEnd, gy);
+    ctx.quadraticCurveTo(266, gy + (rand() - 0.5) * 1.5, forearmEnd, gy);
     ctx.stroke();
   }
 
-  // Classic inlaid dagger points pointing toward the shaft (visible on top & bottom edges + center!)
+  // Classic multi-layer mitered veneer points (outer dark -> maple -> accent -> inner ebony)
   const drawPoint = (yCenter: number, spread: number) => {
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(246, yCenter);
-    ctx.lineTo(forearmEnd, yCenter - spread);
-    ctx.lineTo(forearmEnd, yCenter + spread);
-    ctx.closePath();
-    ctx.fillStyle = skin.veneerColor;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(252, yCenter);
-    ctx.lineTo(forearmEnd, yCenter - spread * 0.68);
-    ctx.lineTo(forearmEnd, yCenter + spread * 0.68);
-    ctx.closePath();
-    ctx.fillStyle = skin.pointColor;
-    ctx.fill();
-    ctx.restore();
+    const layers: Array<[number, number, string]> = [
+      [244, 1.0, '#0d0907'],
+      [246.5, 0.82, skin.veneerColor],
+      [249.5, 0.66, shadeHex(skin.collarColor, 0.1)],
+      [252.5, 0.50, skin.pointColor],
+    ];
+    for (const [tipPtX, scaleY, color] of layers) {
+      ctx.beginPath();
+      ctx.moveTo(tipPtX, yCenter);
+      ctx.lineTo(forearmEnd, yCenter - spread * scaleY);
+      ctx.lineTo(forearmEnd, yCenter + spread * scaleY);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
   };
-  drawPoint(0, 3.0);
-  drawPoint(-5.2, 2.1);
-  drawPoint(5.2, 2.1);
+  drawPoint(0, 3.15);
+  drawPoint(-5.3, 2.25);
+  drawPoint(5.3, 2.25);
 
   // Decorative brass/ivory collar ring entering the grip wrap
-  drawRingBand(ctx, forearmEnd - 2.5, 2.8, skin.collarColor);
+  drawRingBand(ctx, forearmEnd - 2.6, 2.8, skin.collarColor);
 
-  // 6. Tactile Handle / Grip Wrap (294..356)
+  // 6. Tactile Handle / Pressed Irish-Linen or Stitched Leather Wrap (294..356)
   traceSegment(forearmEnd, wrapEnd);
   const wrapGrad = ctx.createLinearGradient(0, -8, 0, 8);
-  wrapGrad.addColorStop(0, shadeHex(skin.wrapColor, -0.25));
-  wrapGrad.addColorStop(0.32, shadeHex(skin.wrapColor, 0.22));
-  wrapGrad.addColorStop(0.65, skin.wrapColor);
-  wrapGrad.addColorStop(1, '#080605');
+  wrapGrad.addColorStop(0, shadeHex(skin.wrapColor, -0.3));
+  wrapGrad.addColorStop(0.28, shadeHex(skin.wrapColor, 0.16));
+  wrapGrad.addColorStop(0.6, skin.wrapColor);
+  wrapGrad.addColorStop(1, '#070504');
   ctx.fillStyle = wrapGrad;
   ctx.fill();
 
   if (skin.wrapStyle === 'linen') {
-    // Irish linen wrap fine wound cord texture
-    ctx.strokeStyle = 'rgba(255, 240, 220, 0.14)';
-    ctx.lineWidth = 0.65;
-    for (let x = forearmEnd + 1; x < wrapEnd; x += 2.2) {
+    // Tightly wound Irish linen cord texture
+    for (let x = forearmEnd + 1; x < wrapEnd; x += 1.65) {
+      ctx.strokeStyle =
+        Math.round(x * 2) % 2 === 0 ? 'rgba(255, 240, 220, 0.12)' : 'rgba(0, 0, 0, 0.28)';
+      ctx.lineWidth = 0.6;
       ctx.beginPath();
       ctx.moveTo(x, -8);
-      ctx.lineTo(x + 0.8, 8);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
-    for (let x = forearmEnd + 2; x < wrapEnd; x += 2.2) {
-      ctx.beginPath();
-      ctx.moveTo(x, -8);
-      ctx.lineTo(x + 0.8, 8);
+      ctx.lineTo(x + 0.55, 8);
       ctx.stroke();
     }
   } else {
-    // Stitched pebble-leather grip texture
-    for (let i = 0; i < 190; i++) {
+    // Real pebble-grain leather wrap with subtle center seam stitch
+    for (let i = 0; i < 260; i++) {
       const px = forearmEnd + 1 + rand() * (wrapEnd - forearmEnd - 2);
       const py = (rand() - 0.5) * 13;
       ctx.fillStyle =
-        rand() > 0.45 ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.26)';
-      ctx.fillRect(px, py, 1.3, 1.1);
+        rand() > 0.45 ? 'rgba(255, 242, 224, 0.07)' : 'rgba(0, 0, 0, 0.30)';
+      ctx.fillRect(px, py, 1.15, 0.95);
     }
-    // Crisp seam stitching groove along center-bottom edge
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.38)';
-    ctx.lineWidth = 0.8;
-    ctx.setLineDash([2.2, 2.2]);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.lineWidth = 0.7;
+    ctx.setLineDash([2.0, 2.0]);
     ctx.beginPath();
-    ctx.moveTo(forearmEnd + 2, 2.5);
-    ctx.lineTo(wrapEnd - 2, 2.5);
+    ctx.moveTo(forearmEnd + 2, 2.6);
+    ctx.lineTo(wrapEnd - 2, 2.6);
     ctx.stroke();
     ctx.setLineDash([]);
   }
 
+  // Subtle hand-worn palm polish near center of wrap
+  const palmGrad = ctx.createRadialGradient(325, -1, 2, 325, -1, 24);
+  palmGrad.addColorStop(0, 'rgba(255, 240, 214, 0.08)');
+  palmGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = palmGrad;
+  ctx.fillRect(forearmEnd, -8, wrapEnd - forearmEnd, 16);
+
   // Twin brass/ivory trim ring leaving the grip wrap
   drawRingBand(ctx, wrapEnd, 2.8, skin.collarColor);
 
-  // 7. Butt Sleeve (356..387) with Classic Diamond Inlays & Hoppe Ring
+  // 7. Butt Sleeve (356..387) with Classic Mother-of-Pearl Diamond Inlays & Hoppe Ring
   traceSegment(wrapEnd, sleeveEnd);
   const sleeveGrad = ctx.createLinearGradient(0, -8, 0, 8);
-  sleeveGrad.addColorStop(0, shadeHex(skin.buttColor, -0.22));
-  sleeveGrad.addColorStop(0.3, shadeHex(skin.buttColor, 0.26));
-  sleeveGrad.addColorStop(0.62, skin.buttColor);
+  sleeveGrad.addColorStop(0, shadeHex(skin.buttColor, -0.28));
+  sleeveGrad.addColorStop(0.28, shadeHex(skin.buttColor, 0.20));
+  sleeveGrad.addColorStop(0.58, skin.buttColor);
   sleeveGrad.addColorStop(1, skin.woodDark);
   ctx.fillStyle = sleeveGrad;
   ctx.fill();
 
-  // Mother-of-pearl / brass diamond inlays along sleeve
-  ctx.fillStyle = skin.inlayColor;
+  // Mother-of-pearl / brass diamond inlays framed by crisp dark miter edge
   for (const dx of [366, 376]) {
     ctx.beginPath();
-    ctx.moveTo(dx - 3.2, 0);
-    ctx.lineTo(dx, -2.5);
-    ctx.lineTo(dx + 3.2, 0);
-    ctx.lineTo(dx, 2.5);
+    ctx.moveTo(dx - 3.6, 0);
+    ctx.lineTo(dx, -2.85);
+    ctx.lineTo(dx + 3.6, 0);
+    ctx.lineTo(dx, 2.85);
     ctx.closePath();
+    ctx.fillStyle = '#0d0907';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(dx - 2.9, 0);
+    ctx.lineTo(dx, -2.2);
+    ctx.lineTo(dx + 2.9, 0);
+    ctx.lineTo(dx, 2.2);
+    ctx.closePath();
+    ctx.fillStyle = skin.inlayColor;
     ctx.fill();
   }
 
-  // Classic ivory/brass Hoppe butt ring
-  drawRingBand(ctx, sleeveEnd - 4.2, 3.2, '#f3ebd8');
+  // Classic bone-ivory Hoppe butt ring
+  drawRingBand(ctx, sleeveEnd - 4.2, 3.2, '#efe5cf');
 
-  // 8. Molded Black Rubber Bumper (387..396)
+  // 8. Ribbed Matte Black Rubber Bumper (387..396) with recessed bolt shadow
   traceSegment(sleeveEnd, bumperEnd + 2);
   const bmpGrad = ctx.createLinearGradient(0, -8, 0, 8);
-  bmpGrad.addColorStop(0, '#30343d');
-  bmpGrad.addColorStop(0.35, '#474c57');
-  bmpGrad.addColorStop(0.7, '#15181e');
-  bmpGrad.addColorStop(1, '#090a0d');
+  bmpGrad.addColorStop(0, '#1f2228');
+  bmpGrad.addColorStop(0.32, '#353a42');
+  bmpGrad.addColorStop(0.68, '#13151a');
+  bmpGrad.addColorStop(1, '#07080a');
   ctx.fillStyle = bmpGrad;
   ctx.fill();
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.52)';
+  ctx.lineWidth = 0.7;
+  for (const rx of [390.5, 393]) {
+    ctx.beginPath();
+    ctx.moveTo(rx, -7.5);
+    ctx.lineTo(rx, 7.5);
+    ctx.stroke();
+  }
 
-  // 9. Continuous 2.5D Cylindrical Clearcoat Specular Highlight & Bottom Ambient Shading
+  // 9. Realistic Satin Oil-Rubbed Cylindrical Shading (warm overhead lamp ridge)
   const clearcoat = ctx.createLinearGradient(0, -8, 0, 8);
-  clearcoat.addColorStop(0, 'rgba(0, 0, 0, 0.14)');
-  clearcoat.addColorStop(0.24, 'rgba(255, 252, 240, 0.34)');
-  clearcoat.addColorStop(0.38, 'rgba(255, 255, 255, 0.06)');
-  clearcoat.addColorStop(0.72, 'rgba(0, 0, 0, 0)');
-  clearcoat.addColorStop(1, 'rgba(0, 0, 0, 0.38)');
+  clearcoat.addColorStop(0, 'rgba(0, 0, 0, 0.22)');
+  clearcoat.addColorStop(0.24, 'rgba(255, 246, 224, 0.22)');
+  clearcoat.addColorStop(0.38, 'rgba(255, 246, 224, 0.04)');
+  clearcoat.addColorStop(0.68, 'rgba(0, 0, 0, 0)');
+  clearcoat.addColorStop(1, 'rgba(0, 0, 0, 0.44)');
   ctx.fillStyle = clearcoat;
   ctx.fillRect(ferruleStart, -9, sleeveEnd - ferruleStart, 18);
 
   ctx.restore();
 
-  // Crisp subtle silhouette outline so the cue pops sharply against every felt color
+  // Crisp subtle silhouette outline so the cue grounds sharply over every felt color
   ctx.save();
   traceFullSilhouette();
-  ctx.strokeStyle = 'rgba(8, 6, 5, 0.58)';
-  ctx.lineWidth = 0.85;
+  ctx.strokeStyle = 'rgba(6, 4, 3, 0.68)';
+  ctx.lineWidth = 0.75;
   ctx.stroke();
   ctx.restore();
 
@@ -391,7 +445,7 @@ function shadeHex(hex: string, amount: number): string {
 export function getCueTexture(skin: CueSkin): Texture {
   let tex = textureCache.get(skin.id);
   if (!tex) {
-    tex = Texture.from(buildCueCanvas(skin, 2));
+    tex = Texture.from(buildCueCanvas(skin, 3));
     textureCache.set(skin.id, tex);
   }
   return tex;

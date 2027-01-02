@@ -76,8 +76,8 @@ export class PixiStage {
     this.tableRenderer = new TableRenderer(table);
     this.cueVisual = new CueVisual();
     this.effects = new EffectsManager(84, 20);
-    this.ballOverlayTex = createBallOverlayTexture(64);
-    this.ballShadowTex = createShadowTexture(64);
+    this.ballOverlayTex = createBallOverlayTexture(128);
+    this.ballShadowTex = createShadowTexture(128);
     this.ballTray = new BallTrayManager(
       table,
       this.ballOverlayTex,

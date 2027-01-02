@@ -158,10 +158,14 @@ export class BallVisual {
         this.badgeTextB.style.fill = '#26170b';
       } else {
         for (const badge of [this.badgeCircleA, this.badgeCircleB]) {
-          badge.clear().circle(0, 0, badgeR).fill(this.baseColorHex);
+          badge
+            .clear()
+            .circle(0, 0, badgeR)
+            .fill(this.baseColorHex)
+            .stroke({ color: 0x1e1812, width: 0.45, alpha: 0.25 });
         }
-        this.badgeTextA.style.fill = '#111827';
-        this.badgeTextB.style.fill = '#111827';
+        this.badgeTextA.style.fill = '#1b1612';
+        this.badgeTextB.style.fill = '#1b1612';
       }
     }
   }
@@ -229,7 +233,7 @@ export class BallVisual {
       for (const [ax, ay, az] of axes) {
         const [px, py, pz] = quatRotateVec(ball.quat, ax, ay, az);
         if (pz <= 0.06) continue;
-        const dotR = r * 0.17;
+        const dotR = r * 0.145; // authentic Aramith Pro-Cup dot proportion
         g.ellipse(
           px * r,
           py * r,
@@ -247,7 +251,7 @@ export class BallVisual {
         this.drawWoodCarvedCuts(g, ball, r);
       } else {
         const [nx, ny, nz] = quatRotateVec(ball.quat, 0, 1, 0);
-        const capCos = 0.56;
+        const capCos = 0.58;
         this.drawSphericalCap(g, r, nx, ny, nz, capCos);
         this.drawSphericalCap(g, r, -nx, -ny, -nz, capCos);
       }
