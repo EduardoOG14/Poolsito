@@ -224,111 +224,61 @@ function buildTableGeometry(
 }
 
 export const BALL_COLORS: Record<number, string> = {
-  0: '#f8fafc', // Cue ball
-  1: '#ffc400', // Vibrant Amber Yellow
-  2: '#2563eb', // Rich Cobalt Blue
-  3: '#ef233c', // Crisp Arcade Red
-  4: '#7c3aed', // Electric Violet
-  5: '#ff6d00', // Vivid Tangerine
-  6: '#00a86b', // Emerald Green
-  7: '#9b1c31', // Deep Ruby Maroon
-  8: '#141821', // Obsidian 8-ball
-  9: '#ffc400',
-  10: '#2563eb',
-  11: '#ef233c',
-  12: '#7c3aed',
-  13: '#ff6d00',
-  14: '#00a86b',
-  15: '#9b1c31',
+  0: '#f2e6c9', // Marfil Vintage cue ball
+  1: '#d99b1e', // Antique Ochre Yellow
+  2: '#254a78', // Slate Navy Blue
+  3: '#a63029', // Vintage Brick Red
+  4: '#5b3a63', // Muted Plum
+  5: '#c45e20', // Burnt Copper Orange
+  6: '#286646', // Classic Pine Green
+  7: '#6e2323', // Deep Wine Maroon
+  8: '#1c1816', // Warm Obsidian 8-ball
+  9: '#d99b1e',
+  10: '#254a78',
+  11: '#a63029',
+  12: '#5b3a63',
+  13: '#c45e20',
+  14: '#286646',
+  15: '#6e2323',
 };
 
 export const BALL_SKINS: BallSkin[] = [
   {
-    id: 'classic-arcade',
-    name: 'Clásico Club',
-    description: 'Colores vivos y blanco puro de salón',
-    baseColor: '#f8fafc',
-    cueDotColor: '#ef233c',
+    id: 'vintage-cream',
+    name: 'Marfil Vintage',
+    description: 'Resina color crema y tonos clásicos de bar',
+    style: 'classic',
+    baseColor: '#f2e6c9',
+    cueDotColor: '#9f2a2b',
     colors: { ...BALL_COLORS },
     cost: 0,
   },
   {
-    id: 'vintage-cream',
-    name: 'Marfil Vintage',
-    description: 'Resina color crema y tonos clásicos de bar',
-    baseColor: '#f2e6c9',
-    cueDotColor: '#9f2a2b',
+    id: 'carved-wood',
+    name: 'Madera Tallada',
+    description: 'Bolas de madera con stickers y cortes tallados en rayadas',
+    style: 'wood',
+    baseColor: '#dec194', // Pale turned birch cue ball
+    cueDotColor: '#3b2110', // Burnt pyrography dots
     colors: {
-      0: '#f2e6c9',
-      1: '#d99b1e',
-      2: '#254a78',
-      3: '#a63029',
-      4: '#5b3a63',
-      5: '#c45e20',
-      6: '#286646',
-      7: '#6e2323',
-      8: '#1c1816',
-      9: '#d99b1e',
-      10: '#254a78',
-      11: '#a63029',
-      12: '#5b3a63',
-      13: '#c45e20',
-      14: '#286646',
-      15: '#6e2323',
+      0: '#dec194',
+      1: '#b57c42', // Miel / Roble claro
+      2: '#8a562d', // Nogal medio
+      3: '#9e5034', // Caoba rojizo
+      4: '#6e422b', // Castaño oscuro
+      5: '#bd7236', // Cedro cálido
+      6: '#7c5f36', // Olivo / Teca
+      7: '#693424', // Cerezo tostado
+      8: '#2b1c12', // Ébano quemado
+      9: '#b57c42',
+      10: '#8a562d',
+      11: '#9e5034',
+      12: '#6e422b',
+      13: '#bd7236',
+      14: '#7c5f36',
+      15: '#693424',
     },
-    cost: 110,
-  },
-  {
-    id: 'neon-nights',
-    name: 'Neón Eléctrico',
-    description: 'Alto contraste brillante estilo arcade',
-    baseColor: '#f0f9ff',
-    cueDotColor: '#ec4899',
-    colors: {
-      0: '#f0f9ff',
-      1: '#fde047',
-      2: '#0ea5e9',
-      3: '#fb3b6e',
-      4: '#a855f7',
-      5: '#fb923c',
-      6: '#22c55e',
-      7: '#be123c',
-      8: '#0f172a',
-      9: '#fde047',
-      10: '#0ea5e9',
-      11: '#fb3b6e',
-      12: '#a855f7',
-      13: '#fb923c',
-      14: '#22c55e',
-      15: '#be123c',
-    },
-    cost: 190,
-  },
-  {
-    id: 'obsidian-royal',
-    name: 'Oro & Ébano',
-    description: 'Base champán y colores joya de campeonato',
-    baseColor: '#f5ead0',
-    cueDotColor: '#d9a426',
-    colors: {
-      0: '#f5ead0',
-      1: '#eab308',
-      2: '#1d4ed8',
-      3: '#dc2626',
-      4: '#6d28d9',
-      5: '#d97706',
-      6: '#047857',
-      7: '#7f1d1d',
-      8: '#0a0a0d',
-      9: '#eab308',
-      10: '#1d4ed8',
-      11: '#dc2626',
-      12: '#6d28d9',
-      13: '#d97706',
-      14: '#047857',
-      15: '#7f1d1d',
-    },
-    cost: 260,
+    cost: 180,
   },
 ];
 

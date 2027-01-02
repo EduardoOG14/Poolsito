@@ -760,6 +760,25 @@ function showLockerFeedback(text: string): void {
 }
 
 function buildBallSwatchHtml(skin: BallSkin): string {
+  if (skin.style === 'wood') {
+    const samples: Array<{ id: number; stripe?: boolean }> = [
+      { id: 0 },
+      { id: 1 },
+      { id: 3 },
+      { id: 9, stripe: true },
+      { id: 8 },
+    ];
+    const dots = samples
+      .map(({ id, stripe }) => {
+        if (id === 0) {
+          return `<span class="mini-ball-swatch wood" style="background:${skin.baseColor};"><i class="mini-cue-dot" style="background:${skin.cueDotColor};"></i></span>`;
+        }
+        return `<span class="mini-ball-swatch wood${stripe ? ' wood-stripe' : ''}" style="background:${skin.colors[id]};"><i class="mini-sticker-dot">${id}</i></span>`;
+      })
+      .join('');
+    return `<div class="ball-set-preview">${dots}</div>`;
+  }
+
   const sampleIds = [0, 1, 2, 3, 8];
   const dots = sampleIds
     .map((id) => {

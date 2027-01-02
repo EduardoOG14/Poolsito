@@ -54,8 +54,8 @@ function createDefaultProgress(): ProgressData {
     unlockedFelts: ['classic-green'],
     selectedCue: 'classic-maple',
     unlockedCues: ['classic-maple'],
-    selectedBallSet: 'classic-arcade',
-    unlockedBallSets: ['classic-arcade'],
+    selectedBallSet: 'vintage-cream',
+    unlockedBallSets: ['vintage-cream'],
     highestUnlockedLeague: 1,
     leagueWins: {},
     leagueTournamentProgress: {},
@@ -362,6 +362,18 @@ export class ProgressStore {
         }
       }
 
+      const validBallIds = new Set(BALL_SKINS.map((b) => b.id));
+      const unlockedBallSets: BallSkinId[] = Array.isArray(parsed.unlockedBallSets)
+        ? parsed.unlockedBallSets.filter((id): id is BallSkinId => validBallIds.has(id))
+        : [];
+      if (!unlockedBallSets.includes('vintage-cream')) {
+        unlockedBallSets.unshift('vintage-cream');
+      }
+      const selectedBallSet: BallSkinId =
+        parsed.selectedBallSet && validBallIds.has(parsed.selectedBallSet)
+          ? parsed.selectedBallSet
+          : 'vintage-cream';
+
       return {
         ...defaults,
         ...parsed,
@@ -370,14 +382,8 @@ export class ProgressStore {
           Array.isArray(parsed.unlockedCues) && parsed.unlockedCues.length > 0
             ? parsed.unlockedCues
             : ['classic-maple'],
-        unlockedBallSets:
-          Array.isArray(parsed.unlockedBallSets) && parsed.unlockedBallSets.length > 0
-            ? parsed.unlockedBallSets
-            : ['classic-arcade'],
-        selectedBallSet:
-          parsed.selectedBallSet && BALL_SKINS.some((b) => b.id === parsed.selectedBallSet)
-            ? parsed.selectedBallSet
-            : 'classic-arcade',
+        unlockedBallSets,
+        selectedBallSet,
         highestUnlockedLeague:
           typeof parsed.highestUnlockedLeague === 'number' &&
           parsed.highestUnlockedLeague >= 1

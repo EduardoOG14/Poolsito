@@ -47,8 +47,9 @@ export class BallVisual {
   private readonly overlay: Sprite;
   private readonly ballId: number;
   private colorHex: number;
-  private baseColorHex = 0xf8fafc;
-  private cueDotColorHex = 0xef233c;
+  private baseColorHex = 0xf2e6c9;
+  private cueDotColorHex = 0x9f2a2b;
+  private skinStyle: 'classic' | 'wood' = 'classic';
   private activeSkinId: string | null = null;
   private readonly isStripe: boolean;
   private readonly radius: number;
@@ -133,14 +134,33 @@ export class BallVisual {
   public setSkin(skin: BallSkin): void {
     if (this.activeSkinId === skin.id) return;
     this.activeSkinId = skin.id;
+    this.skinStyle = skin.style ?? 'classic';
     const hex = skin.colors[this.ballId];
     if (hex) this.colorHex = hexToNumber(hex);
     this.baseColorHex = hexToNumber(skin.baseColor);
     this.cueDotColorHex = hexToNumber(skin.cueDotColor);
     if (this.ballId !== 0) {
       const badgeR = this.radius * 0.45;
-      this.badgeCircleA.clear().circle(0, 0, badgeR).fill(this.baseColorHex);
-      this.badgeCircleB.clear().circle(0, 0, badgeR).fill(this.baseColorHex);
+      if (this.skinStyle === 'wood') {
+        // Vintage slightly-aged paper sticker decal stuck onto the wood ball
+        for (const badge of [this.badgeCircleA, this.badgeCircleB]) {
+          badge
+            .clear()
+            .circle(0.7, 0.8, badgeR + 0.35)
+            .fill({ color: 0x160a03, alpha: 0.38 })
+            .circle(0, 0, badgeR)
+            .fill(0xf4e8cb)
+            .stroke({ color: 0x5c3e21, width: 0.9, alpha: 0.62 });
+        }
+        this.badgeTextA.style.fill = '#26170b';
+        this.badgeTextB.style.fill = '#26170b';
+      } else {
+        for (const badge of [this.badgeCircleA, this.badgeCircleB]) {
+          badge.clear().circle(0, 0, badgeR).fill(this.baseColorHex);
+        }
+        this.badgeTextA.style.fill = '#111827';
+        this.badgeTextB.style.fill = '#111827';
+      }
     }
   }
 
@@ -185,12 +205,17 @@ export class BallVisual {
     const g = this.body;
     g.clear();
 
-    // Base sphere color (cue ball uses active ball set resin tint)
+    // Base sphere color (cue ball uses active ball set resin/wood tint)
     g.circle(0, 0, r + 1);
     g.fill(this.ballId === 0 ? this.baseColorHex : this.colorHex);
 
+    // Real 3D rotating carved wood grain rings & subtle timber streaks
+    if (this.skinStyle === 'wood') {
+      this.drawWoodGrain(g, ball, r);
+    }
+
     if (this.ballId === 0) {
-      // Aramith "Pro-Cup" training dots on ±X, ±Y, ±Z axes to show cue ball spin vividly
+      // Aramith "Pro-Cup" training dots on ±X, ±Y, ±Z axes (burnt pyrography dots in wood mode)
       const axes: Array<[number, number, number]> = [
         [1, 0, 0],
         [-1, 0, 0],
@@ -214,12 +239,16 @@ export class BallVisual {
       return;
     }
 
-    // Striped balls: draw two crisp white spherical polar caps leaving a rotating colored stripe
+    // Striped balls: classic white polar caps OR 3 carved saw-cut grooves in wood mode!
     if (this.isStripe) {
-      const [nx, ny, nz] = quatRotateVec(ball.quat, 0, 1, 0);
-      const capCos = 0.56;
-      this.drawSphericalCap(g, r, nx, ny, nz, capCos);
-      this.drawSphericalCap(g, r, -nx, -ny, -nz, capCos);
+      if (this.skinStyle === 'wood') {
+        this.drawWoodCarvedCuts(g, ball, r);
+      } else {
+        const [nx, ny, nz] = quatRotateVec(ball.quat, 0, 1, 0);
+        const capCos = 0.56;
+        this.drawSphericalCap(g, r, nx, ny, nz, capCos);
+        this.drawSphericalCap(g, r, -nx, -ny, -nz, capCos);
+      }
     }
 
     // Project both opposite number badges (+Z and -Z poles)
@@ -227,6 +256,108 @@ export class BallVisual {
     const [ux, uy] = quatRotateVec(ball.quat, 1, 0, 0);
     this.updateBadge(this.badgeA, px, py, pz, ux, uy, r);
     this.updateBadge(this.badgeB, -px, -py, -pz, -ux, -uy, r);
+  }
+
+  /** Draws subtle organic wood grain fibers rotating in 3D with the sphere */
+  private drawWoodGrain(g: Graphics, ball: Ball, r: number): void {
+    const isDark = this.ballId === 8;
+    const darkAlpha = isDark ? 0.34 : this.ballId === 0 ? 0.17 : 0.28;
+    const lightAlpha = isDark ? 0.12 : this.ballId === 0 ? 0.18 : 0.16;
+
+    // 5 parallel undulating grain fibers orbiting around local Y axis
+    const lats = [-0.66, -0.34, 0.04, 0.38, 0.68];
+    const segs = 16;
+    for (let li = 0; li < lats.length; li++) {
+      const baseLat = lats[li];
+      const phase = this.ballId * 1.13 + li * 1.7;
+      let drawing = false;
+      for (let s = 0; s <= segs; s++) {
+        const lon = (s / segs) * Math.PI * 2;
+        const wob = Math.sin(lon * 2 + phase) * 0.09 + Math.cos(lon * 3 - phase) * 0.04;
+        const y = Math.max(-0.92, Math.min(0.92, baseLat + wob));
+        const rad = Math.sqrt(Math.max(0.01, 1 - y * y));
+        const lx = rad * Math.cos(lon);
+        const lz = rad * Math.sin(lon);
+        const [px, py, pz] = quatRotateVec(ball.quat, lx, y, lz);
+        if (pz >= -0.02) {
+          if (!drawing) {
+            g.moveTo(px * r, py * r);
+            drawing = true;
+          } else {
+            g.lineTo(px * r, py * r);
+          }
+        } else {
+          drawing = false;
+        }
+      }
+      g.stroke({
+        color: li % 2 === 0 ? 0x200e04 : 0xf4d4a6,
+        width: li % 2 === 0 ? 1.15 : 0.8,
+        alpha: li % 2 === 0 ? darkAlpha : lightAlpha,
+      });
+    }
+
+    // Small characteristic wooden knot ring on one side for tactile realism
+    const [kx, ky, kz] = quatRotateVec(ball.quat, 0.45, -0.42, 0.78);
+    if (kz > 0.14) {
+      g.ellipse(kx * r, ky * r, r * 0.16 * kz, r * 0.09 * kz);
+      g.stroke({ color: 0x231006, width: 0.9, alpha: isDark ? 0.25 : 0.24 });
+    }
+  }
+
+  /** Draws 3 deep carved wood saw-cut grooves wrapping around striped wooden balls */
+  private drawWoodCarvedCuts(g: Graphics, ball: Ball, r: number): void {
+    const cutLats = [-0.46, 0, 0.46]; // 3 unmistakable parallel grooves
+    const segs = 28;
+    for (const latY of cutLats) {
+      const ringR = Math.sqrt(Math.max(0.01, 1 - latY * latY));
+
+      // Pale raw-wood chamfer highlight lip slightly offset below the groove
+      let drawingLip = false;
+      for (let s = 0; s <= segs; s++) {
+        const lon = (s / segs) * Math.PI * 2;
+        const [px, py, pz] = quatRotateVec(
+          ball.quat,
+          ringR * Math.cos(lon),
+          latY + 0.075,
+          ringR * Math.sin(lon),
+        );
+        if (pz >= -0.02) {
+          if (!drawingLip) {
+            g.moveTo(px * r, py * r);
+            drawingLip = true;
+          } else {
+            g.lineTo(px * r, py * r);
+          }
+        } else {
+          drawingLip = false;
+        }
+      }
+      g.stroke({ color: 0xf4d3a1, width: 1.0, alpha: 0.48 });
+
+      // Deep dark recessed saw-cut groove
+      let drawingCut = false;
+      for (let s = 0; s <= segs; s++) {
+        const lon = (s / segs) * Math.PI * 2;
+        const [px, py, pz] = quatRotateVec(
+          ball.quat,
+          ringR * Math.cos(lon),
+          latY,
+          ringR * Math.sin(lon),
+        );
+        if (pz >= -0.02) {
+          if (!drawingCut) {
+            g.moveTo(px * r, py * r);
+            drawingCut = true;
+          } else {
+            g.lineTo(px * r, py * r);
+          }
+        } else {
+          drawingCut = false;
+        }
+      }
+      g.stroke({ color: 0x1a0a04, width: 2.35, alpha: 0.92, cap: 'round' });
+    }
   }
 
   private updateBadge(

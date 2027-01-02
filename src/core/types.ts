@@ -184,13 +184,15 @@ export interface MatchResult {
 }
 
 export type CueSkinId = 'classic-maple' | 'club-teal' | 'obsidian-gold';
-export type BallSkinId = 'classic-arcade' | 'vintage-cream' | 'neon-nights' | 'obsidian-royal';
+export type BallSkinId = 'vintage-cream' | 'carved-wood';
 export type AimGuideMode = 'full' | 'short' | 'off';
 
 export interface BallSkin {
   id: BallSkinId;
   name: string;
   description: string;
+  /** Rendering style: classic resin balls or carved wood with sticker numbers */
+  style?: 'classic' | 'wood';
   /** Base resin color for white/stripe caps and cue ball */
   baseColor: string;
   /** Pro-Cup spin dots on the cue ball */

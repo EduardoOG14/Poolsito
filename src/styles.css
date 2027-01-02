@@ -955,6 +955,57 @@ body,
   transform: translate(-50%, -50%);
 }
 
+.mini-ball-swatch.wood {
+  overflow: hidden;
+  background-image: repeating-linear-gradient(
+    -18deg,
+    rgba(24, 10, 2, 0.16) 0px,
+    rgba(24, 10, 2, 0.16) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+.mini-ball-swatch.wood.wood-stripe::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 18%,
+    rgba(20, 8, 2, 0.9) 22%,
+    rgba(244, 211, 161, 0.45) 28%,
+    transparent 31%,
+    transparent 45%,
+    rgba(20, 8, 2, 0.9) 49%,
+    rgba(244, 211, 161, 0.45) 55%,
+    transparent 58%,
+    transparent 71%,
+    rgba(20, 8, 2, 0.9) 75%,
+    rgba(244, 211, 161, 0.45) 81%,
+    transparent 84%
+  );
+}
+
+.mini-sticker-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f4e8cb;
+  color: #26170b;
+  border: 0.6px solid rgba(92, 62, 33, 0.65);
+  font-style: normal;
+  font-size: 5.5px;
+  font-weight: 900;
+  line-height: 7px;
+  text-align: center;
+  z-index: 1;
+}
+
 .shop-empty {
   grid-column: 1 / -1;
   text-align: center;
