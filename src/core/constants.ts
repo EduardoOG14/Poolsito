@@ -24,10 +24,10 @@ export const FIXED_DT = 1 / 60;
 export const MAX_SHOT_SPEED = 1180;
 export const MIN_SHOT_SPEED = 68;
 
-/** Linear deceleration on the felt (px/s^2) — balanced glide */
-export const ROLLING_FRICTION = 155;
-/** Subtle viscous damping per 60Hz frame */
-export const LINEAR_DAMPING = 0.9978;
+/** Linear deceleration on the felt (px/s^2) — balanced glide (−5% friction) */
+export const ROLLING_FRICTION = 147;
+/** Subtle viscous damping per 60Hz frame (−5% drag) */
+export const LINEAR_DAMPING = 0.9979;
 /** Velocity below which a ball is considered stopped */
 export const STOP_SPEED_THRESHOLD = 3.8;
 /** Ball-to-ball restitution */
