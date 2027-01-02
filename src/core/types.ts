@@ -184,7 +184,21 @@ export interface MatchResult {
 }
 
 export type CueSkinId = 'classic-maple' | 'club-teal' | 'obsidian-gold';
+export type BallSkinId = 'classic-arcade' | 'vintage-cream' | 'neon-nights' | 'obsidian-royal';
 export type AimGuideMode = 'full' | 'short' | 'off';
+
+export interface BallSkin {
+  id: BallSkinId;
+  name: string;
+  description: string;
+  /** Base resin color for white/stripe caps and cue ball */
+  baseColor: string;
+  /** Pro-Cup spin dots on the cue ball */
+  cueDotColor: string;
+  /** Color override for ball IDs 0..15 */
+  colors: Record<number, string>;
+  cost: number;
+}
 
 export interface CueSkin {
   id: CueSkinId;
@@ -225,6 +239,8 @@ export interface ProgressData {
   unlockedFelts: FeltThemeId[];
   selectedCue: CueSkinId;
   unlockedCues: CueSkinId[];
+  selectedBallSet: BallSkinId;
+  unlockedBallSets: BallSkinId[];
   highestUnlockedLeague: number; // 1..10
   leagueWins: Record<string, number>;
   /** Current consecutive win count inside each league tournament (0..2) */

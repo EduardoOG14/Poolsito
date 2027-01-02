@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import type { Ball, TableConfig } from '../core/types.ts';
+import type { Ball, BallSkin, TableConfig } from '../core/types.ts';
 
 function quatRotateVec(
   q: [number, number, number, number],
@@ -46,7 +46,10 @@ export class BallVisual {
   private readonly badgeTextB: Text;
   private readonly overlay: Sprite;
   private readonly ballId: number;
-  private readonly colorHex: number;
+  private colorHex: number;
+  private baseColorHex = 0xf8fafc;
+  private cueDotColorHex = 0xef233c;
+  private activeSkinId: string | null = null;
   private readonly isStripe: boolean;
   private readonly radius: number;
 
@@ -127,6 +130,20 @@ export class BallVisual {
     this.container.addChild(this.halo, this.maskGfx, maskedLayer, this.overlay, outline);
   }
 
+  public setSkin(skin: BallSkin): void {
+    if (this.activeSkinId === skin.id) return;
+    this.activeSkinId = skin.id;
+    const hex = skin.colors[this.ballId];
+    if (hex) this.colorHex = hexToNumber(hex);
+    this.baseColorHex = hexToNumber(skin.baseColor);
+    this.cueDotColorHex = hexToNumber(skin.cueDotColor);
+    if (this.ballId !== 0) {
+      const badgeR = this.radius * 0.45;
+      this.badgeCircleA.clear().circle(0, 0, badgeR).fill(this.baseColorHex);
+      this.badgeCircleB.clear().circle(0, 0, badgeR).fill(this.baseColorHex);
+    }
+  }
+
   public sync(ball: Ball, table: TableConfig, highlighted: boolean): void {
     const visible = !ball.pocketed || ball.pocketAnim < 1;
     this.container.visible = visible;
@@ -168,9 +185,9 @@ export class BallVisual {
     const g = this.body;
     g.clear();
 
-    // Base sphere color
+    // Base sphere color (cue ball uses active ball set resin tint)
     g.circle(0, 0, r + 1);
-    g.fill(this.colorHex);
+    g.fill(this.ballId === 0 ? this.baseColorHex : this.colorHex);
 
     if (this.ballId === 0) {
       // Aramith "Pro-Cup" training dots on ±X, ±Y, ±Z axes to show cue ball spin vividly
@@ -192,7 +209,7 @@ export class BallVisual {
           dotR * (0.45 + 0.55 * pz),
           dotR * (0.45 + 0.55 * pz),
         );
-        g.fill({ color: 0xef233c, alpha: Math.min(0.92, 0.35 + pz * 0.6) });
+        g.fill({ color: this.cueDotColorHex, alpha: Math.min(0.92, 0.35 + pz * 0.6) });
       }
       return;
     }
@@ -269,7 +286,7 @@ export class BallVisual {
         else g.lineTo(wx, wy);
       }
       g.closePath();
-      g.fill(0xf8fafc);
+      g.fill(this.baseColorHex);
       return;
     }
 
@@ -300,7 +317,7 @@ export class BallVisual {
       g.lineTo(wx, wy);
     }
     g.closePath();
-    g.fill(0xf8fafc);
+    g.fill(this.baseColorHex);
   }
 
   public destroy(): void {

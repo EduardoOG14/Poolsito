@@ -1,4 +1,5 @@
 import {
+  BALL_SKINS,
   CUE_SKINS,
   FELT_THEMES,
   LEAGUES,
@@ -7,6 +8,8 @@ import {
 } from '../core/constants.ts';
 import type {
   AIDifficulty,
+  BallSkin,
+  BallSkinId,
   CueSkin,
   CueSkinId,
   FeltTheme,
@@ -51,6 +54,8 @@ function createDefaultProgress(): ProgressData {
     unlockedFelts: ['classic-green'],
     selectedCue: 'classic-maple',
     unlockedCues: ['classic-maple'],
+    selectedBallSet: 'classic-arcade',
+    unlockedBallSets: ['classic-arcade'],
     highestUnlockedLeague: 1,
     leagueWins: {},
     leagueTournamentProgress: {},
@@ -85,6 +90,33 @@ export class ProgressStore {
     return (
       CUE_SKINS.find((c) => c.id === this.data.selectedCue) ?? CUE_SKINS[0]
     );
+  }
+
+  public getSelectedBallSkin(): BallSkin {
+    return (
+      BALL_SKINS.find((b) => b.id === this.data.selectedBallSet) ?? BALL_SKINS[0]
+    );
+  }
+
+  public selectOrUnlockBallSkin(id: BallSkinId): { ok: boolean; reason?: string } {
+    const skin = BALL_SKINS.find((b) => b.id === id);
+    if (!skin) return { ok: false, reason: 'Juego de bolas no encontrado' };
+
+    if (this.data.unlockedBallSets.includes(id)) {
+      this.data.selectedBallSet = id;
+      this.save();
+      return { ok: true };
+    }
+
+    if (this.data.coins < skin.cost) {
+      return { ok: false, reason: `Necesitas ${skin.cost} monedas` };
+    }
+
+    this.data.coins -= skin.cost;
+    this.data.unlockedBallSets.push(id);
+    this.data.selectedBallSet = id;
+    this.save();
+    return { ok: true };
   }
 
   public getSettings(): GameSettings {
@@ -338,6 +370,14 @@ export class ProgressStore {
           Array.isArray(parsed.unlockedCues) && parsed.unlockedCues.length > 0
             ? parsed.unlockedCues
             : ['classic-maple'],
+        unlockedBallSets:
+          Array.isArray(parsed.unlockedBallSets) && parsed.unlockedBallSets.length > 0
+            ? parsed.unlockedBallSets
+            : ['classic-arcade'],
+        selectedBallSet:
+          parsed.selectedBallSet && BALL_SKINS.some((b) => b.id === parsed.selectedBallSet)
+            ? parsed.selectedBallSet
+            : 'classic-arcade',
         highestUnlockedLeague:
           typeof parsed.highestUnlockedLeague === 'number' &&
           parsed.highestUnlockedLeague >= 1

@@ -22,11 +22,11 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
+    "Separado el menú MI EQUIPO (equipar mesas, palos y bolas ya desbloqueados) de TIENDA (solo artículos por comprar/desbloquear) y añadidos 4 estilos de bolas (Clásico Club, Marfil Vintage, Neón Eléctrico y Oro & Ébano).",
     "Fusionados el contador de trofeos y el texto 'Veces que has ganado el torneo' en un solo cartel superior sobre la foto del bar.",
     "Eliminado el porcentaje de IA de las tarjetas de liga.",
     "Reducida un 5% la fricción de las bolas (ROLLING_FRICTION 155 → 147, LINEAR_DAMPING 0.9978 → 0.9979).",
-    "Añadido selector de 2, 3 o 4 jugadores en modo Local (1v1, 3J todos contra todos por puntos y 4J equipos 2 vs 2).",
-    "Corregido el brillo de las 3 estrellas doradas de liga (torneos ganados 1.ª, 2.ª y 3.ª vez)."
+    "Añadido selector de 2, 3 o 4 jugadores en modo Local (1v1, 3J puntos y 4J equipos 2 vs 2)."
   ],
   "agents_involved": [
     "Antigravity"

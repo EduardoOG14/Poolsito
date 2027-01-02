@@ -1052,6 +1052,7 @@ export class PoolGameEngine {
       isPractice: this.mode === 'practice',
       theme: activeTheme,
       cueSkin: this.progress.getSelectedCue(),
+      ballSkin: this.progress.getSelectedBallSkin(),
       aimGuideMode: this.progress.getSettings().aimGuideMode,
       aimDir: this.aimDir,
       aimGuide,

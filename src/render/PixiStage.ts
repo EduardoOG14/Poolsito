@@ -3,6 +3,7 @@ import type {
   AimGuide,
   AimGuideMode,
   Ball,
+  BallSkin,
   CueSkin,
   FeltTheme,
   PlayerState,
@@ -25,6 +26,7 @@ export interface StageRenderState {
   isPractice: boolean;
   theme: FeltTheme;
   cueSkin: CueSkin;
+  ballSkin: BallSkin;
   aimGuideMode: AimGuideMode;
   aimDir: Vec2;
   aimGuide: AimGuide | null;
@@ -194,7 +196,7 @@ export class PixiStage {
 
     this.tableRenderer.setTheme(state.theme);
     this.ballTray.setTheme(state.theme);
-    this.ballTray.sync(state.dt, state.balls, state.players, state.isPractice);
+    this.ballTray.sync(state.dt, state.balls, state.players, state.isPractice, state.ballSkin);
 
     // Sync/create BallVisual instances once per ball id
     for (const ball of state.balls) {
@@ -210,6 +212,7 @@ export class PixiStage {
         targetParent.addChild(visual.container);
       }
       const highlight = shouldHighlightBall(ball, state.highlightedGroup);
+      visual.setSkin(state.ballSkin);
       visual.sync(ball, state.table, highlight);
     }
 

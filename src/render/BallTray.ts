@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
-import type { Ball, FeltTheme, PlayerIndex, PlayerState, TableConfig } from '../core/types.ts';
+import type { Ball, BallSkin, FeltTheme, PlayerIndex, PlayerState, TableConfig } from '../core/types.ts';
 import { BallVisual } from './BallVisual.ts';
 
 interface TrayEntry {
@@ -168,6 +168,7 @@ export class BallTrayManager {
     balls: Ball[],
     players: PlayerState[],
     isPractice: boolean,
+    ballSkin?: BallSkin,
   ): void {
     const isThreePlayer = !isPractice && players.length === 3;
     const isFourPlayer = !isPractice && players.length === 4;
@@ -261,7 +262,7 @@ export class BallTrayManager {
           entry.targetX = newTarget;
           entry.settled = false;
         }
-        this.animateEntry(entry, dt);
+        this.animateEntry(entry, dt, ballSkin);
       });
     }
   }
@@ -286,7 +287,7 @@ export class BallTrayManager {
     return by === 1 ? 1 : 0;
   }
 
-  private animateEntry(entry: TrayEntry, dt: number): void {
+  private animateEntry(entry: TrayEntry, dt: number, ballSkin?: BallSkin): void {
     // Phase 1: Drop from the dark right-side entry chute onto the rail floor
     if (entry.dropTimer < 1) {
       entry.dropTimer = Math.min(1, entry.dropTimer + dt * 3.8);
@@ -337,6 +338,7 @@ export class BallTrayManager {
     entry.ballRef.y = entry.y + bounceY;
     entry.ballRef.quat = entry.quat;
 
+    if (ballSkin) entry.visual.setSkin(ballSkin);
     entry.visual.sync(entry.ballRef, this.table, false);
     entry.visual.container.scale.set(scale);
     entry.visual.container.tint = (bright << 16) | (bright << 8) | bright;

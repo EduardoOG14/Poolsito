@@ -1,6 +1,7 @@
 import './styles.css';
 import {
   BALL_COLORS,
+  BALL_SKINS,
   CUE_SKINS,
   FELT_THEMES,
   LEAGUES,
@@ -10,6 +11,8 @@ import {
 import type {
   AIDifficulty,
   AimGuideMode,
+  BallSkin,
+  BallSkinId,
   CueSkinId,
   FeltThemeId,
   GameMode,
@@ -20,8 +23,8 @@ import { getCuePreviewDataUrl } from './render/cueTextures.ts';
 import { ProgressStore } from './services/progress.ts';
 import { AppUpdater, type UpdaterState } from './services/updater.ts';
 
-type MenuView = 'home' | 'play' | 'leagues' | 'shop' | 'settings';
-type ShopTab = 'cues' | 'tables';
+type MenuView = 'home' | 'play' | 'leagues' | 'locker' | 'shop' | 'settings';
+type GearTab = 'tables' | 'cues' | 'balls';
 
 const app = document.getElementById('app');
 if (!app) {
@@ -192,11 +195,16 @@ app.innerHTML = `
               <svg class="btn-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg>
               <span id="nav-play-label">JUGAR</span>
             </button>
-            <div class="home-secondary-row">
+            <div class="home-secondary-row home-secondary-3">
+              <button class="menu-tile-btn" id="nav-locker">
+                <svg class="btn-svg tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.43-.18-.83-.44-1.12-.29-.29-.44-.65-.44-1.12a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/></svg>
+                <strong>MI EQUIPO</strong>
+                <span class="tile-sub">Mesas, palos y bolas</span>
+              </button>
               <button class="menu-tile-btn" id="nav-shop">
                 <svg class="btn-svg tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
                 <strong>TIENDA</strong>
-                <span class="tile-sub">Paños y tacos</span>
+                <span class="tile-sub">Comprar estilos</span>
               </button>
               <button class="menu-tile-btn" id="nav-settings">
                 <svg class="btn-svg tile-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -288,32 +296,77 @@ app.innerHTML = `
           </div>
         </div>
 
-        <!-- VIEW: SHOP -->
-        <div class="menu-view hidden" id="view-shop">
-          <div class="shop-tabs" role="tablist" aria-label="Categorías de tienda">
-            <button class="shop-tab active" id="shop-tab-cues" data-tab="cues" role="tab" aria-selected="true">
-              <span>Tacos</span>
-              <span class="shop-tab-count" id="shop-count-cues">1/3</span>
-            </button>
-            <button class="shop-tab" id="shop-tab-tables" data-tab="tables" role="tab" aria-selected="false">
+        <!-- VIEW: LOCKER / CUSTOMIZATION (MI EQUIPO: only owned Mesas, Tacos, Bolas) -->
+        <div class="menu-view hidden" id="view-locker">
+          <div class="shop-tabs shop-tabs-3" role="tablist" aria-label="Categorías de mi equipo">
+            <button class="shop-tab active" id="locker-tab-tables" data-tab="tables" role="tab" aria-selected="true">
               <span>Mesas</span>
-              <span class="shop-tab-count" id="shop-count-tables">1/3</span>
+              <span class="shop-tab-count" id="locker-count-tables">1</span>
+            </button>
+            <button class="shop-tab" id="locker-tab-cues" data-tab="cues" role="tab" aria-selected="false">
+              <span>Palos</span>
+              <span class="shop-tab-count" id="locker-count-cues">1</span>
+            </button>
+            <button class="shop-tab" id="locker-tab-balls" data-tab="balls" role="tab" aria-selected="false">
+              <span>Bolas</span>
+              <span class="shop-tab-count" id="locker-count-balls">1</span>
+            </button>
+          </div>
+
+          <div class="shop-feedback hidden" id="locker-feedback"></div>
+
+          <div class="shop-scroll">
+            <div class="shop-panel" id="locker-panel-tables">
+              <div class="theme-grid" id="locker-table-grid"></div>
+            </div>
+            <div class="shop-panel hidden" id="locker-panel-cues">
+              <div class="theme-grid" id="locker-cue-grid"></div>
+            </div>
+            <div class="shop-panel hidden" id="locker-panel-balls">
+              <div class="theme-grid" id="locker-ball-grid"></div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="secondary-btn back-btn" data-back="home">← Volver</button>
+            <button class="primary-btn" id="btn-locker-to-shop" style="flex:1.2;">Ir a Tienda →</button>
+          </div>
+        </div>
+
+        <!-- VIEW: SHOP (Only locked/buyable items: Mesas, Palos, Bolas) -->
+        <div class="menu-view hidden" id="view-shop">
+          <div class="shop-tabs shop-tabs-3" role="tablist" aria-label="Categorías de tienda">
+            <button class="shop-tab active" id="shop-tab-tables" data-tab="tables" role="tab" aria-selected="true">
+              <span>Mesas</span>
+              <span class="shop-tab-count" id="shop-count-tables">0</span>
+            </button>
+            <button class="shop-tab" id="shop-tab-cues" data-tab="cues" role="tab" aria-selected="false">
+              <span>Palos</span>
+              <span class="shop-tab-count" id="shop-count-cues">0</span>
+            </button>
+            <button class="shop-tab" id="shop-tab-balls" data-tab="balls" role="tab" aria-selected="false">
+              <span>Bolas</span>
+              <span class="shop-tab-count" id="shop-count-balls">0</span>
             </button>
           </div>
 
           <div class="shop-feedback hidden" id="shop-feedback"></div>
 
           <div class="shop-scroll">
-            <div class="shop-panel" id="shop-panel-cues">
+            <div class="shop-panel" id="shop-panel-tables">
+              <div class="theme-grid" id="theme-grid"></div>
+            </div>
+            <div class="shop-panel hidden" id="shop-panel-cues">
               <div class="theme-grid" id="cue-grid"></div>
             </div>
-            <div class="shop-panel hidden" id="shop-panel-tables">
-              <div class="theme-grid" id="theme-grid"></div>
+            <div class="shop-panel hidden" id="shop-panel-balls">
+              <div class="theme-grid" id="ball-grid"></div>
             </div>
           </div>
 
           <div class="btn-row">
             <button class="secondary-btn back-btn" data-back="home">← Volver</button>
+            <button class="primary-btn" id="btn-shop-to-locker" style="flex:1.2;">Mi Equipo →</button>
           </div>
         </div>
 
@@ -448,13 +501,31 @@ const btnLeaguesBack = document.getElementById('btn-leagues-back') as HTMLButton
 const btnLeaguePlay = document.getElementById('btn-league-play') as HTMLButtonElement;
 const themeGrid = document.getElementById('theme-grid') as HTMLElement;
 const cueGrid = document.getElementById('cue-grid') as HTMLElement;
+const ballGrid = document.getElementById('ball-grid') as HTMLElement;
 const shopFeedback = document.getElementById('shop-feedback') as HTMLElement;
-const shopTabCues = document.getElementById('shop-tab-cues') as HTMLButtonElement;
 const shopTabTables = document.getElementById('shop-tab-tables') as HTMLButtonElement;
-const shopPanelCues = document.getElementById('shop-panel-cues') as HTMLElement;
+const shopTabCues = document.getElementById('shop-tab-cues') as HTMLButtonElement;
+const shopTabBalls = document.getElementById('shop-tab-balls') as HTMLButtonElement;
 const shopPanelTables = document.getElementById('shop-panel-tables') as HTMLElement;
-const shopCountCues = document.getElementById('shop-count-cues') as HTMLElement;
+const shopPanelCues = document.getElementById('shop-panel-cues') as HTMLElement;
+const shopPanelBalls = document.getElementById('shop-panel-balls') as HTMLElement;
 const shopCountTables = document.getElementById('shop-count-tables') as HTMLElement;
+const shopCountCues = document.getElementById('shop-count-cues') as HTMLElement;
+const shopCountBalls = document.getElementById('shop-count-balls') as HTMLElement;
+
+const lockerTableGrid = document.getElementById('locker-table-grid') as HTMLElement;
+const lockerCueGrid = document.getElementById('locker-cue-grid') as HTMLElement;
+const lockerBallGrid = document.getElementById('locker-ball-grid') as HTMLElement;
+const lockerFeedback = document.getElementById('locker-feedback') as HTMLElement;
+const lockerTabTables = document.getElementById('locker-tab-tables') as HTMLButtonElement;
+const lockerTabCues = document.getElementById('locker-tab-cues') as HTMLButtonElement;
+const lockerTabBalls = document.getElementById('locker-tab-balls') as HTMLButtonElement;
+const lockerPanelTables = document.getElementById('locker-panel-tables') as HTMLElement;
+const lockerPanelCues = document.getElementById('locker-panel-cues') as HTMLElement;
+const lockerPanelBalls = document.getElementById('locker-panel-balls') as HTMLElement;
+const lockerCountTables = document.getElementById('locker-count-tables') as HTMLElement;
+const lockerCountCues = document.getElementById('locker-count-cues') as HTMLElement;
+const lockerCountBalls = document.getElementById('locker-count-balls') as HTMLElement;
 const spinPad = document.getElementById('spin-pad') as HTMLElement;
 const spinDot = document.getElementById('spin-dot') as HTMLElement;
 const powerTrack = document.getElementById('power-track') as HTMLElement;
@@ -487,16 +558,19 @@ const viewEls: Record<MenuView, HTMLElement> = {
   home: document.getElementById('view-home') as HTMLElement,
   play: document.getElementById('view-play') as HTMLElement,
   leagues: document.getElementById('view-leagues') as HTMLElement,
+  locker: document.getElementById('view-locker') as HTMLElement,
   shop: document.getElementById('view-shop') as HTMLElement,
   settings: document.getElementById('view-settings') as HTMLElement,
 };
 
 let lastBannerSeq = 0;
 let currentMenuView: MenuView = 'home';
-let currentShopTab: ShopTab = 'cues';
+let currentShopTab: GearTab = 'tables';
+let currentLockerTab: GearTab = 'tables';
 let resetArmed = false;
 let resetTimer: number | null = null;
 let shopFeedbackTimer: number | null = null;
+let lockerFeedbackTimer: number | null = null;
 
 const progress = new ProgressStore();
 let selectedMode: GameMode = 'vs-ai';
@@ -675,27 +749,85 @@ function disarmReset(): void {
   }
 }
 
-function setShopTab(tab: ShopTab): void {
+function showLockerFeedback(text: string): void {
+  lockerFeedback.textContent = text;
+  lockerFeedback.classList.remove('hidden', 'err');
+  lockerFeedback.classList.add('ok');
+  if (lockerFeedbackTimer !== null) clearTimeout(lockerFeedbackTimer);
+  lockerFeedbackTimer = window.setTimeout(() => {
+    lockerFeedback.classList.add('hidden');
+  }, 1900);
+}
+
+function buildBallSwatchHtml(skin: BallSkin): string {
+  const sampleIds = [0, 1, 2, 3, 8];
+  const dots = sampleIds
+    .map((id) => {
+      if (id === 0) {
+        return `<span class="mini-ball-swatch" style="background:${skin.baseColor};"><i class="mini-cue-dot" style="background:${skin.cueDotColor};"></i></span>`;
+      }
+      return `<span class="mini-ball-swatch" style="background:${skin.colors[id]};"></span>`;
+    })
+    .join('');
+  return `<div class="ball-set-preview">${dots}</div>`;
+}
+
+function setShopTab(tab: GearTab): void {
   currentShopTab = tab;
-  const isCues = tab === 'cues';
-  shopTabCues.classList.toggle('active', isCues);
-  shopTabCues.setAttribute('aria-selected', String(isCues));
-  shopTabTables.classList.toggle('active', !isCues);
-  shopTabTables.setAttribute('aria-selected', String(!isCues));
-  shopPanelCues.classList.toggle('hidden', !isCues);
-  shopPanelTables.classList.toggle('hidden', isCues);
+  const map: Array<[GearTab, HTMLButtonElement, HTMLElement]> = [
+    ['tables', shopTabTables, shopPanelTables],
+    ['cues', shopTabCues, shopPanelCues],
+    ['balls', shopTabBalls, shopPanelBalls],
+  ];
+  for (const [k, btn, panel] of map) {
+    const active = k === tab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+    panel.classList.toggle('hidden', !active);
+  }
+}
+
+function setLockerTab(tab: GearTab): void {
+  currentLockerTab = tab;
+  const map: Array<[GearTab, HTMLButtonElement, HTMLElement]> = [
+    ['tables', lockerTabTables, lockerPanelTables],
+    ['cues', lockerTabCues, lockerPanelCues],
+    ['balls', lockerTabBalls, lockerPanelBalls],
+  ];
+  for (const [k, btn, panel] of map) {
+    const active = k === tab;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+    panel.classList.toggle('hidden', !active);
+  }
 }
 
 // Navigation wiring
 navResumeBtn.addEventListener('click', () => engine.resumeMatch());
 navPlayBtn.addEventListener('click', () => showMenuView('play'));
+document.getElementById('nav-locker')?.addEventListener('click', () => {
+  setLockerTab(currentLockerTab);
+  showMenuView('locker');
+});
 document.getElementById('nav-shop')?.addEventListener('click', () => {
   setShopTab(currentShopTab);
   showMenuView('shop');
 });
+document.getElementById('btn-locker-to-shop')?.addEventListener('click', () => {
+  setShopTab(currentLockerTab);
+  showMenuView('shop');
+});
+document.getElementById('btn-shop-to-locker')?.addEventListener('click', () => {
+  setLockerTab(currentShopTab);
+  showMenuView('locker');
+});
 document.getElementById('nav-settings')?.addEventListener('click', () => showMenuView('settings'));
-shopTabCues.addEventListener('click', () => setShopTab('cues'));
 shopTabTables.addEventListener('click', () => setShopTab('tables'));
+shopTabCues.addEventListener('click', () => setShopTab('cues'));
+shopTabBalls.addEventListener('click', () => setShopTab('balls'));
+lockerTabTables.addEventListener('click', () => setLockerTab('tables'));
+lockerTabCues.addEventListener('click', () => setLockerTab('cues'));
+lockerTabBalls.addEventListener('click', () => setLockerTab('balls'));
 document.querySelectorAll('.back-btn').forEach((btn) => {
   btn.addEventListener('click', () => showMenuView('home'));
 });
@@ -874,44 +1006,42 @@ function renderMenuData(): void {
   const activeRival = selectedLeague.rivals[activeRoundIdx] ?? selectedLeague.rivals[0];
   btnLeaguePlay.textContent = `${activeRoundLabel} · ${activeRival}`;
 
-  // Shop tab unlock counters
-  const unlockedCuesCount = CUE_SKINS.filter((c) => data.unlockedCues.includes(c.id)).length;
-  const unlockedFeltsCount = FELT_THEMES.filter((t) => data.unlockedFelts.includes(t.id)).length;
-  shopCountCues.textContent = `${unlockedCuesCount}/${CUE_SKINS.length}`;
-  shopCountTables.textContent = `${unlockedFeltsCount}/${FELT_THEMES.length}`;
+  // Counters for MI EQUIPO (owned) and TIENDA (not yet unlocked)
+  const ownedTables = FELT_THEMES.filter((t) => data.unlockedFelts.includes(t.id));
+  const lockedTables = FELT_THEMES.filter((t) => !data.unlockedFelts.includes(t.id));
+  const ownedCues = CUE_SKINS.filter((c) => data.unlockedCues.includes(c.id));
+  const lockedCues = CUE_SKINS.filter((c) => !data.unlockedCues.includes(c.id));
+  const ownedBalls = BALL_SKINS.filter((b) => data.unlockedBallSets.includes(b.id));
+  const lockedBalls = BALL_SKINS.filter((b) => !data.unlockedBallSets.includes(b.id));
 
-  // Shop: Felts
-  themeGrid.innerHTML = '';
-  for (const theme of FELT_THEMES) {
-    const unlocked = data.unlockedFelts.includes(theme.id);
+  lockerCountTables.textContent = String(ownedTables.length);
+  lockerCountCues.textContent = String(ownedCues.length);
+  lockerCountBalls.textContent = String(ownedBalls.length);
+  shopCountTables.textContent = String(lockedTables.length);
+  shopCountCues.textContent = String(lockedCues.length);
+  shopCountBalls.textContent = String(lockedBalls.length);
+
+  // === MI EQUIPO: Owned items only (instant equip) ===
+  lockerTableGrid.innerHTML = '';
+  for (const theme of ownedTables) {
     const active = data.selectedFelt === theme.id;
     const btn = document.createElement('button');
     btn.className = `choice-btn${active ? ' selected' : ''}`;
-    const unlockLabel = theme.unlockLeagueTier !== undefined
-      ? `🏆 Liga ${theme.unlockLeagueTier}`
-      : `🪙 ${theme.cost}`;
     btn.innerHTML = `
       <div class="theme-swatch" style="background:${theme.feltMain};border-color:${theme.railWood};"></div>
       <strong>${theme.name}</strong>
-      <span>${unlocked ? (active ? 'Equipado' : 'Usar') : unlockLabel}</span>
+      <span>${active ? '✓ Equipado' : 'Usar mesa'}</span>
     `;
     btn.addEventListener('click', () => {
-      const wasUnlocked = progress.getData().unlockedFelts.includes(theme.id);
-      const res = progress.selectOrUnlockFelt(theme.id as FeltThemeId);
-      if (!res.ok && res.reason) {
-        showShopFeedback(res.reason, true);
-      } else if (!wasUnlocked) {
-        showShopFeedback(`¡${theme.name} desbloqueado y equipado!`, false);
-      }
+      progress.selectOrUnlockFelt(theme.id as FeltThemeId);
+      showLockerFeedback(`Mesa ${theme.name} equipada`);
       renderMenuData();
     });
-    themeGrid.appendChild(btn);
+    lockerTableGrid.appendChild(btn);
   }
 
-  // Shop: Cues
-  cueGrid.innerHTML = '';
-  for (const cue of CUE_SKINS) {
-    const unlocked = data.unlockedCues.includes(cue.id);
+  lockerCueGrid.innerHTML = '';
+  for (const cue of ownedCues) {
     const active = data.selectedCue === cue.id;
     const btn = document.createElement('button');
     btn.className = `choice-btn${active ? ' selected' : ''}`;
@@ -921,19 +1051,118 @@ function renderMenuData(): void {
         <img class="cue-preview-img" src="${previewUrl}" alt="${cue.name}" draggable="false" />
       </div>
       <strong>${cue.name}</strong>
-      <span>${unlocked ? (active ? 'Equipado' : 'Usar') : `🪙 ${cue.cost}`}</span>
+      <span>${active ? '✓ Equipado' : 'Usar palo'}</span>
     `;
     btn.addEventListener('click', () => {
-      const wasUnlocked = progress.getData().unlockedCues.includes(cue.id);
-      const res = progress.selectOrUnlockCue(cue.id as CueSkinId);
-      if (!res.ok && res.reason) {
-        showShopFeedback(res.reason, true);
-      } else if (!wasUnlocked) {
-        showShopFeedback(`¡Taco ${cue.name} desbloqueado y equipado!`, false);
-      }
+      progress.selectOrUnlockCue(cue.id as CueSkinId);
+      showLockerFeedback(`Palo ${cue.name} equipado`);
       renderMenuData();
     });
-    cueGrid.appendChild(btn);
+    lockerCueGrid.appendChild(btn);
+  }
+
+  lockerBallGrid.innerHTML = '';
+  for (const skin of ownedBalls) {
+    const active = data.selectedBallSet === skin.id;
+    const btn = document.createElement('button');
+    btn.className = `choice-btn${active ? ' selected' : ''}`;
+    btn.innerHTML = `
+      ${buildBallSwatchHtml(skin)}
+      <strong>${skin.name}</strong>
+      <span>${active ? '✓ Equipado' : 'Usar bolas'}</span>
+    `;
+    btn.addEventListener('click', () => {
+      progress.selectOrUnlockBallSkin(skin.id as BallSkinId);
+      showLockerFeedback(`Bolas ${skin.name} equipadas`);
+      renderMenuData();
+    });
+    lockerBallGrid.appendChild(btn);
+  }
+
+  // === TIENDA: Unowned items only (buy with coins or win via league) ===
+  const renderShopEmpty = (grid: HTMLElement, label: string): void => {
+    grid.innerHTML = `<div class="shop-empty">¡Ya tienes todos los ${label}! Equípalos en <strong>Mi Equipo</strong>.</div>`;
+  };
+
+  if (lockedTables.length === 0) {
+    renderShopEmpty(themeGrid, 'estilos de mesa');
+  } else {
+    themeGrid.innerHTML = '';
+    for (const theme of lockedTables) {
+      const btn = document.createElement('button');
+      btn.className = 'choice-btn';
+      const unlockLabel = theme.unlockLeagueTier !== undefined
+        ? `🏆 Liga ${theme.unlockLeagueTier}`
+        : `🪙 ${theme.cost}`;
+      btn.innerHTML = `
+        <div class="theme-swatch" style="background:${theme.feltMain};border-color:${theme.railWood};"></div>
+        <strong>${theme.name}</strong>
+        <span>${unlockLabel}</span>
+      `;
+      btn.addEventListener('click', () => {
+        const res = progress.selectOrUnlockFelt(theme.id as FeltThemeId);
+        if (!res.ok && res.reason) {
+          showShopFeedback(res.reason, true);
+        } else {
+          showShopFeedback(`¡${theme.name} comprado y equipado!`, false);
+        }
+        renderMenuData();
+      });
+      themeGrid.appendChild(btn);
+    }
+  }
+
+  if (lockedCues.length === 0) {
+    renderShopEmpty(cueGrid, 'palos');
+  } else {
+    cueGrid.innerHTML = '';
+    for (const cue of lockedCues) {
+      const btn = document.createElement('button');
+      btn.className = 'choice-btn';
+      const previewUrl = getCuePreviewDataUrl(cue);
+      btn.innerHTML = `
+        <div class="cue-preview-wrap">
+          <img class="cue-preview-img" src="${previewUrl}" alt="${cue.name}" draggable="false" />
+        </div>
+        <strong>${cue.name}</strong>
+        <span>🪙 ${cue.cost}</span>
+      `;
+      btn.addEventListener('click', () => {
+        const res = progress.selectOrUnlockCue(cue.id as CueSkinId);
+        if (!res.ok && res.reason) {
+          showShopFeedback(res.reason, true);
+        } else {
+          showShopFeedback(`¡Palo ${cue.name} comprado y equipado!`, false);
+        }
+        renderMenuData();
+      });
+      cueGrid.appendChild(btn);
+    }
+  }
+
+  if (lockedBalls.length === 0) {
+    renderShopEmpty(ballGrid, 'juegos de bolas');
+  } else {
+    ballGrid.innerHTML = '';
+    for (const skin of lockedBalls) {
+      const btn = document.createElement('button');
+      btn.className = 'choice-btn';
+      btn.innerHTML = `
+        ${buildBallSwatchHtml(skin)}
+        <strong>${skin.name}</strong>
+        <span>🪙 ${skin.cost}</span>
+      `;
+      btn.addEventListener('click', () => {
+        const res = progress.selectOrUnlockBallSkin(skin.id as BallSkinId);
+        if (!res.ok && res.reason) {
+          showShopFeedback(res.reason, true);
+        } else {
+          showShopFeedback(`¡Bolas ${skin.name} compradas y equipadas!`, false);
+        }
+        renderMenuData();
+      });
+      ballGrid.appendChild(btn);
+    }
   }
 
   // Settings values
