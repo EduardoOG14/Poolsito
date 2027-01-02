@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import type {
   AimGuide,
   AimGuideMode,
@@ -25,6 +25,8 @@ export class CueVisual {
   private readonly guideGfx = new Graphics();
   private readonly bihGfx = new Graphics();
   private readonly cueShadow = new Graphics();
+  private readonly tridentAura: Sprite;
+  private readonly tridentAuraTex: Texture;
   private readonly cueSprite = new Sprite();
   private readonly flashTrail = new Graphics();
   private readonly powerRing = new Graphics();
@@ -52,12 +54,13 @@ export class CueVisual {
     this.cueSprite.width = CUE_LOGIC_LENGTH;
     this.cueSprite.height = CUE_LOGIC_HEIGHT;
 
-    this.cueShadow.moveTo(1, -2.5);
-    this.cueShadow.lineTo(CUE_LOGIC_LENGTH - 2, -6.9);
-    this.cueShadow.lineTo(CUE_LOGIC_LENGTH - 2, 6.9);
-    this.cueShadow.lineTo(1, 2.5);
-    this.cueShadow.closePath();
-    this.cueShadow.fill({ color: 0x000000, alpha: 0.72 });
+    this.tridentAuraTex = createCircularAuraTexture(128);
+    this.tridentAura = new Sprite(this.tridentAuraTex);
+    this.tridentAura.anchor.set(0.5);
+    this.tridentAura.blendMode = 'add';
+    this.tridentAura.visible = false;
+
+    this.drawCueShadow(false);
 
     this.powerBadgeText = new Text({
       text: '0%',
@@ -73,11 +76,51 @@ export class CueVisual {
 
     this.cueContainer.addChild(
       this.flashTrail,
+      this.tridentAura,
       this.cueShadow,
       this.cueSprite,
       this.powerRing,
       this.powerBadge,
     );
+  }
+
+  private drawCueShadow(isTrident: boolean): void {
+    this.cueShadow.clear();
+    if (isTrident) {
+      // Main spear spine & balanced shaft
+      this.cueShadow.moveTo(2, 0);
+      this.cueShadow.lineTo(36, -5);
+      this.cueShadow.lineTo(106, -4.5);
+      this.cueShadow.lineTo(118, -9);
+      this.cueShadow.lineTo(132, -5);
+      this.cueShadow.lineTo(380, -7.2);
+      this.cueShadow.lineTo(395, 0);
+      this.cueShadow.lineTo(380, 7.2);
+      this.cueShadow.lineTo(132, 5);
+      this.cueShadow.lineTo(118, 9);
+      this.cueShadow.lineTo(106, 4.5);
+      this.cueShadow.lineTo(36, 5);
+      this.cueShadow.closePath();
+      // Swept forward parallel outer tines
+      for (const d of [-1, 1]) {
+        this.cueShadow.moveTo(35, d * 10.6);
+        this.cueShadow.lineTo(62, d * 14.8);
+        this.cueShadow.lineTo(96, d * 18.2);
+        this.cueShadow.lineTo(118, d * 7);
+        this.cueShadow.lineTo(110, d * 4);
+        this.cueShadow.lineTo(95, d * 13.0);
+        this.cueShadow.lineTo(60, d * 10.6);
+        this.cueShadow.closePath();
+      }
+      this.cueShadow.fill({ color: 0x000000, alpha: 0.72 });
+    } else {
+      this.cueShadow.moveTo(1, -2.5);
+      this.cueShadow.lineTo(CUE_LOGIC_LENGTH - 2, -6.9);
+      this.cueShadow.lineTo(CUE_LOGIC_LENGTH - 2, 6.9);
+      this.cueShadow.lineTo(1, 2.5);
+      this.cueShadow.closePath();
+      this.cueShadow.fill({ color: 0x000000, alpha: 0.72 });
+    }
   }
 
   public triggerFollowThrough(
@@ -96,6 +139,7 @@ export class CueVisual {
     if (this.currentCueSkinId === skin.id) return;
     this.currentCueSkinId = skin.id;
     this.isTridentCue = skin.style === 'trident';
+    this.drawCueShadow(this.isTridentCue);
     this.cueSprite.texture = getCueTexture(skin);
     this.cueSprite.width = CUE_LOGIC_LENGTH;
     this.cueSprite.height = getCueLogicHeight(skin);
@@ -221,6 +265,7 @@ export class CueVisual {
 
       this.cueSprite.visible = true;
       this.cueShadow.visible = true;
+      this.tridentAura.visible = false;
       this.powerRing.visible = false;
       this.powerBadge.visible = false;
 
@@ -264,6 +309,7 @@ export class CueVisual {
     if (!showCue || !cueBall || cueBall.pocketed) {
       this.cueSprite.visible = false;
       this.cueShadow.visible = false;
+      this.tridentAura.visible = false;
       this.powerRing.visible = false;
       this.powerBadge.visible = false;
       return;
@@ -289,32 +335,47 @@ export class CueVisual {
     this.cueShadow.position.set(tipX + 3 + ox * 4, tipY + 6 + oy * 4);
     this.cueShadow.rotation = backAngle;
 
-    // Anime pulsing sea-crystal star sparkles around Poseidon's Trident head
+    // Unclipped smooth circular aquamarine aura + delicate jewel glints around Poseidon's Trident
     if (this.isTridentCue) {
       const cosB = Math.cos(backAngle);
       const sinB = Math.sin(backAngle);
-      const sparkles: Array<[number, number, number]> = [
-        [2, 0, 0],
-        [34, -15, 1.8],
-        [34, 15, 3.6],
-        [68, 0, 5.1],
+      const gemX = tipX + 116 * cosB;
+      const gemY = tipY + 116 * sinB;
+      const breath = 0.5 + 0.5 * Math.sin(this.sparkleTime * 0.65);
+
+      this.tridentAura.visible = true;
+      this.tridentAura.position.set(gemX, gemY);
+      const auraSize = 46 + breath * 14;
+      this.tridentAura.width = auraSize;
+      this.tridentAura.height = auraSize;
+      this.tridentAura.alpha = 0.24 + breath * 0.14;
+
+      const sparkles: Array<[number, number, number, number]> = [
+        [2, 0, 0, 0x9cf9ff],
+        [37, -10.8, 1.8, 0xd8ffff],
+        [37, 10.8, 3.6, 0xd8ffff],
+        [116, 0, 5.1, 0xffe89c],
       ];
-      for (const [lx, ly, ph] of sparkles) {
-        const pulse = 0.4 + 0.6 * Math.abs(Math.sin(this.sparkleTime + ph));
+      for (const [lx, ly, ph, col] of sparkles) {
+        const pulse = Math.pow(Math.max(0, Math.sin(this.sparkleTime + ph)), 2);
+        if (pulse < 0.08) continue;
         const sx = tipX + lx * cosB - ly * sinB;
         const sy = tipY + lx * sinB + ly * cosB;
-        const arm = 4.5 + pulse * 4.5;
-        this.flashTrail.moveTo(sx - arm, sy);
-        this.flashTrail.lineTo(sx + arm, sy);
+        const arm = 3.2 + pulse * 4.8;
+        const w = arm * 0.2;
         this.flashTrail.moveTo(sx, sy - arm);
+        this.flashTrail.lineTo(sx + w, sy - w);
+        this.flashTrail.lineTo(sx + arm, sy);
+        this.flashTrail.lineTo(sx + w, sy + w);
         this.flashTrail.lineTo(sx, sy + arm);
-        this.flashTrail.stroke({
-          color: ph > 4 ? 0xffe680 : 0x7cf7ff,
-          width: 1.5,
-          alpha: 0.78 * pulse,
-          cap: 'round',
-        });
+        this.flashTrail.lineTo(sx - w, sy + w);
+        this.flashTrail.lineTo(sx - arm, sy);
+        this.flashTrail.lineTo(sx - w, sy - w);
+        this.flashTrail.closePath();
+        this.flashTrail.fill({ color: col, alpha: 0.72 * pulse });
       }
+    } else {
+      this.tridentAura.visible = false;
     }
 
     // Tension ring & crisp percentage pill when charging power
@@ -393,7 +454,25 @@ export class CueVisual {
   }
 
   public destroy(): void {
+    this.tridentAuraTex.destroy(true);
     this.guideContainer.destroy({ children: true });
     this.cueContainer.destroy({ children: true });
   }
+}
+
+function createCircularAuraTexture(size = 128): Texture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const r = size * 0.5;
+  // Strictly radial falloff ending at alpha = 0 well inside canvas edge (radius * 0.92)
+  const g = ctx.createRadialGradient(r, r, 0, r, r, r * 0.92);
+  g.addColorStop(0, 'rgba(130, 245, 255, 0.72)');
+  g.addColorStop(0.28, 'rgba(56, 224, 248, 0.34)');
+  g.addColorStop(0.62, 'rgba(24, 168, 208, 0.09)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  return Texture.from(canvas);
 }

@@ -22,10 +22,10 @@
     { "title": "Multijugador online 1v1", "done": false }
   ],
   "latest_highlights": [
-    "Creada pestaña ESPECIALES en TIENDA con el set mítico Atlántida de Poseidón (5000 monedas): tapete Fondo de Atlántida, Tridente de Poseidón (punta central más larga + destellos anime), bolas Cristal Marino con agua y física de oleaje al girar, y partículas de agua en golpes/troneras.",
+    "Rediseñado el Tridente de Poseidón en 2.5D hiperrealista (acero forjado con púas paralelas, corona de bronce/oro con aguamarina facetada e incrustación en espiral), eliminado el halo cuadrado usando un aura radial circular sin recorte, y ajustada la bola blanca Cristal Marino para que se vea claramente blanca con punto rojo Pro-Cup.",
+    "Creada pestaña ESPECIALES en TIENDA con el set mítico Atlántida de Poseidón (5000 monedas): tapete Fondo de Atlántida, bolas Cristal Marino con física de oleaje y partículas de agua.",
     "Corregido el contraste de la etiqueta -20% en SETS.",
     "Añadida pestaña SETS en TIENDA (Set Urbano, Set Salón y Set Club) con 20% de descuento.",
-    "Unificado el primer tier de los 9 artículos comprables en TIENDA a 250 monedas.",
     "En modo Práctica, al entronerar todas las bolas la mesa se reinicia automáticamente tras 1 segundo."
   ],
   "agents_involved": [

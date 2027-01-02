@@ -1113,6 +1113,21 @@ body,
   transform: rotate(-8deg);
 }
 
+.mini-ball-swatch.crystal.crystal-cue {
+  background:
+    radial-gradient(circle at 32% 28%, #ffffff 0%, rgba(255, 255, 255, 0) 40%),
+    linear-gradient(180deg, #ffffff 0%, #f4f7fa 50%, #dbe3eb 54%, #cbd6e0 100%);
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 0 5px rgba(255, 255, 255, 0.45),
+    inset 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+.mini-ball-swatch.crystal.crystal-cue::after {
+  background: #ffffff;
+  box-shadow: 0 0 2px rgba(255, 255, 255, 0.7);
+}
+
 /* Mythic Special Bundles showcase card */
 .specials-list {
   display: flex;

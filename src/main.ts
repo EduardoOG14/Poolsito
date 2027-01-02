@@ -837,7 +837,7 @@ function buildBallSwatchHtml(skin: BallSkin): string {
     const dots = sampleIds
       .map((id) => {
         if (id === 0) {
-          return `<span class="mini-ball-swatch crystal" style="--liq:#38f2ff;"></span>`;
+          return `<span class="mini-ball-swatch crystal crystal-cue"><i class="mini-cue-dot" style="background:${skin.cueDotColor};"></i></span>`;
         }
         return `<span class="mini-ball-swatch crystal" style="--liq:${skin.colors[id]};"></span>`;
       })

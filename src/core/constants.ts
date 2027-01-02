@@ -341,10 +341,10 @@ export const BALL_SKINS: BallSkin[] = [
     name: 'Cristal Marino',
     description: 'Esferas de cristal llenas de agua que se agita al girar',
     style: 'water-crystal',
-    baseColor: '#d9fbff',
-    cueDotColor: '#00e5ff',
+    baseColor: '#ffffff',
+    cueDotColor: '#d92638',
     colors: {
-      0: '#d9fbff',
+      0: '#ffffff',
       1: '#ffd447',
       2: '#00b4ff',
       3: '#ff5277',

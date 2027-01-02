@@ -155,7 +155,7 @@ export class BallVisual {
         : this.skinStyle === 'plastic'
           ? 0.92
           : this.skinStyle === 'water-crystal'
-            ? 0.86
+            ? (this.ballId === 0 ? 0.58 : 0.86)
             : 1;
     if (this.ballId !== 0) {
       const badgeR = this.radius * 0.45;
@@ -348,23 +348,28 @@ export class BallVisual {
     this.sparkleClock += dt * 3.1;
   }
 
-  /** Renders an anime-style translucent glass sphere filled with live sloshing ocean water */
+  /** Renders an anime-style translucent glass sphere filled with live sloshing ocean water.
+   *  The cue ball (id 0) is rendered unmistakably PURE WHITE pearl-crystal so it never blends with blue. */
   private drawWaterCrystalBall(g: Graphics, ball: Ball, r: number): void {
-    const tintHex = this.ballId === 0 ? 0x62f2ff : this.colorHex;
+    const isCue = this.ballId === 0;
+    const tintHex = this.colorHex;
     const waterHex = this.ballId === 8 ? 0x0a5d8a : tintHex;
 
-    // 1. Hollow frosted glass interior backing
+    // 1. Hollow frosted glass interior backing (pure white for cue ball, deep sea-glass for object balls)
     g.circle(0, 0, r + 1);
-    g.fill({ color: this.ballId === 8 ? 0x061422 : 0x0e3b54, alpha: 0.94 });
+    g.fill({
+      color: isCue ? 0xf8fafc : this.ballId === 8 ? 0x061422 : 0x0e3b54,
+      alpha: isCue ? 1 : 0.94,
+    });
 
     // Soft internal crystal glow core
     g.circle(-r * 0.14, -r * 0.16, r * 0.85);
-    g.fill({ color: this.ballId === 0 ? 0xbdfbff : tintHex, alpha: 0.22 });
+    g.fill({ color: isCue ? 0xffffff : tintHex, alpha: isCue ? 0.72 : 0.22 });
 
     // 2. Clipped animated sloshing water polygon tilted by waterAngle!
     const cosA = Math.cos(this.waterAngle);
     const sinA = Math.sin(this.waterAngle);
-    const baseFillY = r * 0.02; // ~50%–55% filled so slosh reads dramatically!
+    const baseFillY = r * (isCue ? 0.14 : 0.02);
     const waveAmp = r * (0.055 + Math.min(0.24, this.waterEnergy * 0.14));
     const steps = 16;
 
@@ -393,14 +398,20 @@ export class BallVisual {
     g.lineTo(bRightX, bRightY);
     g.lineTo(bLeftX, bLeftY);
     g.closePath();
-    g.fill({ color: waterHex, alpha: 0.78 });
+    // Cue ball uses delicate pearlescent silver-white liquid so it stays unmistakably WHITE
+    g.fill({ color: isCue ? 0xdbe3eb : waterHex, alpha: isCue ? 0.56 : 0.78 });
 
-    // Bright shimmering cyan-white foam meniscus line along the sloshing wave top
+    // Shimmering wave meniscus line along the sloshing wave top
     surfacePts.forEach(([px, py], i) => {
       if (i === 0) g.moveTo(px, py);
       else g.lineTo(px, py);
     });
-    g.stroke({ color: 0xe6ffff, width: 1.9, alpha: 0.92, cap: 'round' });
+    g.stroke({
+      color: isCue ? 0xffffff : 0xe6ffff,
+      width: isCue ? 2.0 : 1.9,
+      alpha: 0.94,
+      cap: 'round',
+    });
 
     // 3. Rising animated bubbles trapped inside the sloshing liquid
     for (let b = 0; b < 4; b++) {
@@ -410,7 +421,7 @@ export class BallVisual {
       const [wx, wy] = toWorld(bx, by);
       const br = r * (0.065 + (b % 2) * 0.035);
       g.circle(wx, wy, br);
-      g.fill({ color: 0xffffff, alpha: 0.55 * (1 - cycle * 0.45) });
+      g.fill({ color: 0xffffff, alpha: (isCue ? 0.72 : 0.55) * (1 - cycle * 0.45) });
     }
 
     // 4. Striped crystal balls (9..15): radiant golden & cyan equatorial crystal band!
@@ -442,8 +453,8 @@ export class BallVisual {
       }
     }
 
-    // 5. Crisp cue-ball aqua energy dots OR floating number badges
-    if (this.ballId === 0) {
+    // 5. Crisp Pro-Cup crimson dots on white cue ball OR floating number badges
+    if (isCue) {
       const axes: Array<[number, number, number]> = [
         [1, 0, 0],
         [-1, 0, 0],
@@ -456,7 +467,7 @@ export class BallVisual {
         const [px, py, pz] = quatRotateVec(ball.quat, ax, ay, az);
         if (pz <= 0.06) continue;
         g.circle(px * r, py * r, r * 0.145 * (0.45 + 0.55 * pz));
-        g.fill({ color: 0x38f2ff, alpha: 0.85 * pz });
+        g.fill({ color: this.cueDotColorHex, alpha: Math.min(0.94, 0.35 + pz * 0.62) });
       }
     } else {
       const [px, py, pz] = quatRotateVec(ball.quat, 0, 0, 1);
@@ -465,9 +476,13 @@ export class BallVisual {
       this.updateBadge(this.badgeB, -px, -py, -pz, -ux, -uy, r);
     }
 
-    // 6. Anime crystal glass outer Fresnel rim & twinkling 4-point star sparkle
+    // 6. Crystal glass outer Fresnel rim & twinkling 4-point star sparkle
     g.circle(0, 0, r - 0.8);
-    g.stroke({ color: 0x9cf9ff, width: 1.4, alpha: 0.68 });
+    g.stroke({
+      color: isCue ? 0xffffff : 0x9cf9ff,
+      width: 1.4,
+      alpha: isCue ? 0.88 : 0.68,
+    });
 
     const spAlpha = 0.45 + Math.sin(this.sparkleClock) * 0.35;
     const sx = -r * 0.38;
