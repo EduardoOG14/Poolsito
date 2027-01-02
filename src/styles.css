@@ -1089,12 +1089,12 @@ body,
   background: rgba(255, 255, 255, 0.45);
 }
 
-/* Water-filled crystal mini balls preview */
+/* Water-filled crystal mini balls preview (liquid pooled calmly at bottom!) */
 .mini-ball-swatch.crystal {
   overflow: hidden;
   background:
     radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 36%),
-    linear-gradient(180deg, rgba(12, 48, 72, 0.9) 0%, rgba(12, 48, 72, 0.9) 46%, var(--liq, #38f2ff) 50%, var(--liq, #38f2ff) 100%);
+    linear-gradient(180deg, rgba(12, 48, 72, 0.92) 0%, rgba(12, 48, 72, 0.92) 62%, var(--liq, #38f2ff) 66%, var(--liq, #38f2ff) 100%);
   border-color: rgba(124, 247, 255, 0.8);
   box-shadow:
     0 0 6px rgba(56, 242, 255, 0.45),
@@ -1106,17 +1106,16 @@ body,
   position: absolute;
   left: -1px;
   right: -1px;
-  top: 46%;
-  height: 1.6px;
+  top: 63%;
+  height: 1.5px;
   background: #e6ffff;
   box-shadow: 0 0 4px #38f2ff;
-  transform: rotate(-8deg);
 }
 
 .mini-ball-swatch.crystal.crystal-cue {
   background:
     radial-gradient(circle at 32% 28%, #ffffff 0%, rgba(255, 255, 255, 0) 40%),
-    linear-gradient(180deg, #ffffff 0%, #f4f7fa 50%, #dbe3eb 54%, #cbd6e0 100%);
+    linear-gradient(180deg, #ffffff 0%, #f8fafc 62%, #d5e0ea 66%, #c3d2e0 100%);
   border-color: rgba(255, 255, 255, 0.92);
   box-shadow:
     0 0 5px rgba(255, 255, 255, 0.45),

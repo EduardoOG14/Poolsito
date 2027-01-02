@@ -308,6 +308,7 @@ export class BallTrayManager {
           rotateQuatRollingX(entry.quat, moved / this.trayRadius);
           // Tiny springy clack bounce when hitting stopper
           if (Math.abs(entry.vx) > 95) {
+            entry.visual.triggerLiquidImpulse(Math.min(0.85, Math.abs(entry.vx) / 360), 1, 0);
             entry.vx = -entry.vx * 0.2;
           } else {
             entry.vx = 0;

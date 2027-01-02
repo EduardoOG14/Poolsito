@@ -54,14 +54,28 @@ export class BallVisual {
   private readonly isStripe: boolean;
   private readonly radius: number;
 
-  // Live sloshing liquid physics state for water-filled crystal balls
+  // Live physical sloshing liquid state (bottom-pooled, reactive to impacts, settles calm at rest)
   private waterAngle = 0;
   private waterAngVel = 0;
+  private waterSurge = 0;
+  private waterSurgeVel = 0;
+  private waterEnergy = 0;
+  private bubbleEnergy = 0;
   private waterPhase = Math.random() * Math.PI * 2;
-  private waterEnergy = 0.1;
+  private restTime = 10;
+  private hasPrevVel = false;
   private prevVx = 0;
   private prevVy = 0;
   private sparkleClock = Math.random() * Math.PI * 2;
+  private readonly splashDrops: Array<{
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    life: number;
+    maxLife: number;
+    r: number;
+  }> = [];
 
   constructor(
     ball: Ball,
@@ -315,40 +329,188 @@ export class BallVisual {
     this.updateBadge(this.badgeB, -px, -py, -pz, -ux, -uy, r);
   }
 
-  /** Damped harmonic pendulum slosh model driven by real ball acceleration & spin */
+  /**
+   * Injects an immediate Newtonian slosh impulse into this ball's internal liquid
+   * when struck by the cue stick, another ball, or a cushion rail.
+   * `(hitDirX, hitDirY)` points in the direction the ball is pushed.
+   */
+  public triggerLiquidImpulse(
+    intensity: number,
+    hitDirX = 0,
+    hitDirY = 0,
+  ): void {
+    if (this.skinStyle !== 'water-crystal') return;
+    const p = Math.max(0.08, Math.min(1.4, intensity));
+    const mag = Math.hypot(hitDirX, hitDirY);
+    const nx = mag > 1e-4 ? hitDirX / mag : (Math.random() > 0.5 ? 1 : -1);
+    const ny = mag > 1e-4 ? hitDirY / mag : 0;
+
+    // Inertia: push right (+nx) -> liquid surges left (positive waterAngle tilts left UP!)
+    this.waterAngVel += (nx * 9.5 + (Math.random() - 0.5) * 2.2) * p;
+    this.waterAngVel = Math.max(-14, Math.min(14, this.waterAngVel));
+
+    // Vertical impact compresses/heaves the bottom pool upward momentarily
+    this.waterSurgeVel += (-Math.abs(ny) * 2.8 - 1.15) * p;
+    this.waterEnergy = Math.min(1.5, this.waterEnergy + 0.55 + p * 0.95);
+    this.bubbleEnergy = Math.min(1, Math.max(this.bubbleEnergy, 0.38 + p * 0.72));
+    this.restTime = 0;
+
+    // Spawn 2–5 tiny internal splash droplets that arc inside the glass sphere
+    const count = Math.min(5, Math.round(1 + p * 3.5));
+    const r = this.radius;
+    for (let i = 0; i < count; i++) {
+      if (this.splashDrops.length >= 8) this.splashDrops.shift();
+      this.splashDrops.push({
+        x: (Math.random() - 0.5) * r * 0.72,
+        y: r * 0.28,
+        vx: (nx * 0.55 + (Math.random() - 0.5) * 1.4) * r * (1.1 + p),
+        vy: -r * (1.8 + Math.random() * 2.2) * (0.45 + p * 0.7),
+        life: 0,
+        maxLife: 0.42 + Math.random() * 0.34,
+        r: r * (0.055 + Math.random() * 0.045),
+      });
+    }
+  }
+
+  /** Damped physical pendulum & bottom-pool liquid simulation.
+   *  Reacts sharply to hits/acceleration and calmly settles to a flat mirror pool at rest. */
   private updateWaterPhysics(ball: Ball, rawDt: number): void {
     if (this.skinStyle !== 'water-crystal') return;
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
-    const ax = (ball.vx - this.prevVx) / dt;
-    const ay = (ball.vy - this.prevVy) / dt;
+    if (!this.hasPrevVel) {
+      this.prevVx = ball.vx;
+      this.prevVy = ball.vy;
+      this.hasPrevVel = true;
+    }
+
+    const dvx = ball.vx - this.prevVx;
+    const dvy = ball.vy - this.prevVy;
     this.prevVx = ball.vx;
     this.prevVy = ball.vy;
 
     const speed = Math.hypot(ball.vx, ball.vy);
-    const accelMag = Math.hypot(ax, ay);
+    const dvMag = Math.hypot(dvx, dvy);
+    const isMoving = speed > 4.2 || Math.abs(ball.spinX) > 0.06 || Math.abs(ball.spinY) > 0.06;
 
-    // Liquid tilts OPPOSITE linear acceleration + swirls with English spin!
-    const targetTilt = Math.max(
-      -0.95,
-      Math.min(0.95, -ax * 0.00055 + ay * 0.00028 + ball.spinX * 0.42 + ball.spinY * 0.25),
-    );
-    const stiffness = 17;
-    this.waterAngVel += (targetTilt - this.waterAngle) * stiffness * dt;
-    this.waterAngVel *= Math.exp(-2.8 * dt);
+    if (isMoving || dvMag > 8) {
+      this.restTime = 0;
+    } else {
+      this.restTime = Math.min(10, this.restTime + dt);
+    }
+
+    // Continuous inertial slosh from acceleration/deceleration & rolling spin
+    const ax = dvx / dt;
+    const ay = dvy / dt;
+    const accelImpulseX = Math.max(-1600, Math.min(1600, ax));
+    const accelImpulseY = Math.max(-1600, Math.min(1600, ay));
+
+    // Sudden velocity jump (e.g., missed hit event or rail recoil) kicks the pool directly
+    if (dvMag > 32) {
+      const k = Math.min(1.1, dvMag / 620);
+      this.waterAngVel += (dvx / dvMag) * 5.2 * k;
+      this.waterSurgeVel -= Math.abs(dvy / dvMag) * 1.45 * k;
+      this.waterEnergy = Math.min(1.5, this.waterEnergy + 0.35 + k * 0.55);
+      this.bubbleEnergy = Math.min(1, Math.max(this.bubbleEnergy, 0.25 + k * 0.55));
+    }
+
+    // Subtle steady tilt opposite gentle rolling acceleration + side English swirl
+    const steadyTorque =
+      accelImpulseX * 0.0022 +
+      ball.spinX * 2.2 * Math.min(1, speed / 260);
+    const surgeForce = accelImpulseY * 0.00045;
+
+    // Underdamped pendulum spring so water sloshes noticeably back and forth then calms down
+    const damping = this.restTime > 0.45 ? 3.15 : 2.35;
+    this.waterAngVel += (steadyTorque - 36 * this.waterAngle - damping * this.waterAngVel) * dt;
     this.waterAngle += this.waterAngVel * dt;
 
-    // Excite internal wave ripples proportional to collisions, acceleration & rolling speed
-    const targetEnergy = Math.min(
-      1.6,
-      0.16 + speed * 0.0022 + accelMag * 0.0005 + Math.abs(ball.spinX) * 0.45,
-    );
-    this.waterEnergy += (targetEnergy - this.waterEnergy) * Math.min(1, dt * 6);
-    this.waterPhase += dt * (3.8 + this.waterEnergy * 5.2);
-    this.sparkleClock += dt * 3.1;
+    if (this.waterAngle > 1.12) {
+      this.waterAngle = 1.12;
+      this.waterAngVel = -Math.abs(this.waterAngVel) * 0.38;
+    } else if (this.waterAngle < -1.12) {
+      this.waterAngle = -1.12;
+      this.waterAngVel = Math.abs(this.waterAngVel) * 0.38;
+    }
+
+    // Vertical pool heave spring (negative surge = splashes slightly higher up the glass)
+    const surgeDamp = this.restTime > 0.45 ? 5.2 : 4.2;
+    this.waterSurgeVel += (surgeForce - 44 * this.waterSurge - surgeDamp * this.waterSurgeVel) * dt;
+    this.waterSurge += this.waterSurgeVel * dt;
+    this.waterSurge = Math.max(-0.34, Math.min(0.22, this.waterSurge));
+
+    // Rolling maintains gentle agitation proportional to actual ball speed; stationary decays to ZERO!
+    const rollingEnergy = isMoving
+      ? Math.min(0.72, speed * 0.00125 + Math.abs(ball.spinX) * 0.24 + Math.abs(ball.spinY) * 0.14)
+      : 0;
+    if (rollingEnergy > this.waterEnergy) {
+      this.waterEnergy += (rollingEnergy - this.waterEnergy) * Math.min(1, dt * 8);
+    } else {
+      const decayRate = isMoving ? 0.95 : 1.35;
+      this.waterEnergy =
+        rollingEnergy + (this.waterEnergy - rollingEnergy) * Math.exp(-decayRate * dt);
+    }
+
+    // Bubbles only stay churned while agitated; dissolve smoothly once water rests
+    const targetBubble = isMoving ? Math.min(0.65, speed * 0.0011) : 0;
+    if (targetBubble > this.bubbleEnergy) {
+      this.bubbleEnergy += (targetBubble - this.bubbleEnergy) * Math.min(1, dt * 6);
+    } else {
+      this.bubbleEnergy *= Math.exp(-dt * (isMoving ? 0.65 : 0.9));
+    }
+
+    // Settle cleanly to a dead-calm glassy mirror pool when energy dissipates
+    if (
+      !isMoving &&
+      this.waterEnergy < 0.01 &&
+      Math.abs(this.waterAngle) < 0.008 &&
+      Math.abs(this.waterAngVel) < 0.015 &&
+      Math.abs(this.waterSurge) < 0.006 &&
+      Math.abs(this.waterSurgeVel) < 0.01
+    ) {
+      this.waterEnergy = 0;
+      this.waterAngle = 0;
+      this.waterAngVel = 0;
+      this.waterSurge = 0;
+      this.waterSurgeVel = 0;
+    }
+
+    if (this.waterEnergy > 0.006) {
+      this.waterPhase += dt * (3.2 + this.waterEnergy * 9.5);
+    }
+
+    // Advance internal splash droplets with gravity inside the crystal sphere
+    const gAcc = this.radius * 13.5;
+    for (let i = this.splashDrops.length - 1; i >= 0; i--) {
+      const d = this.splashDrops[i];
+      d.life += dt;
+      d.vy += gAcc * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      // Soft bounce off interior curved glass wall
+      const dist = Math.hypot(d.x, d.y);
+      const limit = this.radius * 0.84;
+      if (dist > limit) {
+        const nx = d.x / dist;
+        const ny = d.y / dist;
+        d.x = nx * limit;
+        d.y = ny * limit;
+        const vn = d.vx * nx + d.vy * ny;
+        if (vn > 0) {
+          d.vx -= 1.35 * vn * nx;
+          d.vy -= 1.35 * vn * ny;
+        }
+      }
+      if (d.life >= d.maxLife || d.y > this.radius * 0.52) {
+        this.splashDrops.splice(i, 1);
+      }
+    }
+
+    this.sparkleClock += dt * (isMoving || this.waterEnergy > 0.04 ? 3.4 : 1.4);
   }
 
-  /** Renders an anime-style translucent glass sphere filled with live sloshing ocean water.
+  /** Renders an anime-style translucent glass sphere with liquid pooled at the BOTTOM.
+   *  Reacts realistically to hits/acceleration and calmly settles flat at rest.
    *  The cue ball (id 0) is rendered unmistakably PURE WHITE pearl-crystal so it never blends with blue. */
   private drawWaterCrystalBall(g: Graphics, ball: Ball, r: number): void {
     const isCue = this.ballId === 0;
@@ -363,15 +525,20 @@ export class BallVisual {
     });
 
     // Soft internal crystal glow core
-    g.circle(-r * 0.14, -r * 0.16, r * 0.85);
-    g.fill({ color: isCue ? 0xffffff : tintHex, alpha: isCue ? 0.72 : 0.22 });
+    g.circle(-r * 0.14, -r * 0.18, r * 0.82);
+    g.fill({ color: isCue ? 0xffffff : tintHex, alpha: isCue ? 0.72 : 0.18 });
 
-    // 2. Clipped animated sloshing water polygon tilted by waterAngle!
+    // 2. Bottom-pooled liquid polygon tilted by real damped pendulum physics!
+    // At rest: sits calmly in the lower ~33% of the ball (y = +0.34*r -> +1.0*r).
+    // When hit: surges higher, tilts sharply up the glass walls, ripples & splashes!
     const cosA = Math.cos(this.waterAngle);
     const sinA = Math.sin(this.waterAngle);
-    const baseFillY = r * (isCue ? 0.14 : 0.02);
-    const waveAmp = r * (0.055 + Math.min(0.24, this.waterEnergy * 0.14));
-    const steps = 16;
+    const baseFillY = r * (0.34 + this.waterSurge);
+    const waveAmp =
+      this.waterEnergy > 0.008
+        ? r * Math.min(0.28, this.waterEnergy * 0.145)
+        : 0;
+    const steps = 18;
 
     const toWorld = (lx: number, ly: number): [number, number] => [
       lx * cosA - ly * sinA,
@@ -381,50 +548,81 @@ export class BallVisual {
     const surfacePts: Array<[number, number]> = [];
     for (let i = 0; i <= steps; i++) {
       const u = (i / steps) * 2 - 1;
-      const lx = u * r * 1.18;
+      const lx = u * r * 1.24;
       const wave =
-        Math.sin(u * 4.2 + this.waterPhase) * waveAmp +
-        Math.cos(u * 7.5 - this.waterPhase * 1.3) * waveAmp * 0.35;
+        waveAmp > 0
+          ? Math.sin(u * 3.8 + this.waterPhase) * waveAmp +
+            Math.cos(u * 7.2 - this.waterPhase * 1.35) * waveAmp * 0.36
+          : 0;
       surfacePts.push(toWorld(lx, baseFillY + wave));
     }
 
-    // Fill deep liquid body below the waving meniscus
+    // Fill deep liquid body below the meniscus curve
     surfacePts.forEach(([px, py], i) => {
       if (i === 0) g.moveTo(px, py);
       else g.lineTo(px, py);
     });
-    const [bRightX, bRightY] = toWorld(r * 1.25, r * 1.35);
-    const [bLeftX, bLeftY] = toWorld(-r * 1.25, r * 1.35);
+    const [bRightX, bRightY] = toWorld(r * 1.35, r * 1.55);
+    const [bLeftX, bLeftY] = toWorld(-r * 1.35, r * 1.55);
     g.lineTo(bRightX, bRightY);
     g.lineTo(bLeftX, bLeftY);
     g.closePath();
-    // Cue ball uses delicate pearlescent silver-white liquid so it stays unmistakably WHITE
-    g.fill({ color: isCue ? 0xdbe3eb : waterHex, alpha: isCue ? 0.56 : 0.78 });
+    // Cue ball uses cool pearlescent silver-white liquid so wave motion is readable while staying WHITE
+    g.fill({ color: isCue ? 0xd5e0ea : waterHex, alpha: isCue ? 0.72 : 0.86 });
 
-    // Shimmering wave meniscus line along the sloshing wave top
+    // Subtle deeper liquid shadow layer hugging the curved bottom glass wall
+    const [deepLX, deepLY] = toWorld(-r * 1.25, baseFillY + r * 0.32);
+    const [deepRX, deepRY] = toWorld(r * 1.25, baseFillY + r * 0.32);
+    g.moveTo(deepLX, deepLY);
+    g.lineTo(deepRX, deepRY);
+    g.lineTo(bRightX, bRightY);
+    g.lineTo(bLeftX, bLeftY);
+    g.closePath();
+    g.fill({ color: isCue ? 0x9eb2c4 : 0x041e2e, alpha: isCue ? 0.24 : 0.28 });
+
+    // Shimmering meniscus horizon line (glassy calm when still, bright foam crest when sloshing)
     surfacePts.forEach(([px, py], i) => {
       if (i === 0) g.moveTo(px, py);
       else g.lineTo(px, py);
     });
     g.stroke({
       color: isCue ? 0xffffff : 0xe6ffff,
-      width: isCue ? 2.0 : 1.9,
-      alpha: 0.94,
+      width: 1.55 + Math.min(1.0, this.waterEnergy * 0.75),
+      alpha: isCue ? 0.92 : 0.78 + Math.min(0.2, this.waterEnergy * 0.2),
       cap: 'round',
     });
 
-    // 3. Rising animated bubbles trapped inside the sloshing liquid
-    for (let b = 0; b < 4; b++) {
-      const cycle = ((this.waterPhase * 0.14 + b * 0.27 + this.ballId * 0.19) % 1);
-      const bx = (Math.sin(b * 3.1 + this.waterPhase * 0.35) * 0.48) * r;
-      const by = (r * 0.85) - cycle * (r * 0.92);
-      const [wx, wy] = toWorld(bx, by);
-      const br = r * (0.065 + (b % 2) * 0.035);
-      g.circle(wx, wy, br);
-      g.fill({ color: 0xffffff, alpha: (isCue ? 0.72 : 0.55) * (1 - cycle * 0.45) });
+    // 3. Transient internal splash droplets arcing inside the glass after strong hits
+    if (this.splashDrops.length > 0) {
+      for (const d of this.splashDrops) {
+        const a = Math.max(0, 1 - d.life / d.maxLife);
+        g.circle(d.x, d.y, d.r * (0.65 + a * 0.35));
+        g.fill({
+          color: isCue ? 0xcfdbe6 : waterHex,
+          alpha: 0.78 * a,
+        });
+        g.circle(d.x - d.r * 0.2, d.y - d.r * 0.2, d.r * 0.32);
+        g.fill({ color: 0xffffff, alpha: 0.75 * a });
+      }
     }
 
-    // 4. Striped crystal balls (9..15): radiant golden & cyan equatorial crystal band!
+    // 4. Churned rising bubbles ONLY visible while liquid is agitated (fade out when calm!)
+    if (this.bubbleEnergy > 0.04) {
+      for (let b = 0; b < 4; b++) {
+        const cycle = (this.waterPhase * 0.12 + b * 0.27 + this.ballId * 0.19) % 1;
+        const bx = Math.sin(b * 3.1 + this.waterPhase * 0.35) * 0.44 * r;
+        const by = r * 0.88 - cycle * (r * 0.56);
+        const [wx, wy] = toWorld(bx, by);
+        const br = r * (0.055 + (b % 2) * 0.03);
+        g.circle(wx, wy, br);
+        g.fill({
+          color: 0xffffff,
+          alpha: this.bubbleEnergy * (isCue ? 0.78 : 0.62) * (1 - cycle * 0.45),
+        });
+      }
+    }
+
+    // 5. Striped crystal balls (9..15): radiant golden & cyan equatorial crystal band!
     if (this.isStripe) {
       const segs = 24;
       for (const latY of [-0.42, 0.42]) {
@@ -453,7 +651,7 @@ export class BallVisual {
       }
     }
 
-    // 5. Crisp Pro-Cup crimson dots on white cue ball OR floating number badges
+    // 6. Crisp Pro-Cup crimson dots on white cue ball OR floating number badges
     if (isCue) {
       const axes: Array<[number, number, number]> = [
         [1, 0, 0],
@@ -476,7 +674,7 @@ export class BallVisual {
       this.updateBadge(this.badgeB, -px, -py, -pz, -ux, -uy, r);
     }
 
-    // 6. Crystal glass outer Fresnel rim & twinkling 4-point star sparkle
+    // 7. Crystal glass outer Fresnel rim & subtle glint sparkle
     g.circle(0, 0, r - 0.8);
     g.stroke({
       color: isCue ? 0xffffff : 0x9cf9ff,
@@ -484,15 +682,15 @@ export class BallVisual {
       alpha: isCue ? 0.88 : 0.68,
     });
 
-    const spAlpha = 0.45 + Math.sin(this.sparkleClock) * 0.35;
+    const spAlpha = 0.25 + Math.max(0, Math.sin(this.sparkleClock)) * (isCue ? 0.35 : 0.45);
     const sx = -r * 0.38;
     const sy = -r * 0.40;
-    const arm = r * (0.20 + Math.sin(this.sparkleClock) * 0.06);
+    const arm = r * (0.17 + Math.sin(this.sparkleClock) * 0.04);
     g.moveTo(sx - arm, sy);
     g.lineTo(sx + arm, sy);
     g.moveTo(sx, sy - arm);
     g.lineTo(sx, sy + arm);
-    g.stroke({ color: 0xffffff, width: 1.35, alpha: spAlpha, cap: 'round' });
+    g.stroke({ color: 0xffffff, width: 1.25, alpha: spAlpha, cap: 'round' });
   }
 
   /** Draws subtle injection-molded plastic seam line + crisp glossy sheen */

@@ -179,6 +179,33 @@ export class PixiStage {
       const b = balls.find((item) => item.id === id);
       return b ? parseInt(b.color.replace('#', ''), 16) : 0xfde047;
     });
+
+    // Forward direct impact impulses to internal sloshing liquid simulation
+    for (const ev of events) {
+      if (ev.type === 'cue') {
+        const cueBall = balls.find((b) => b.id === 0);
+        const vis = this.ballVisuals.get(0);
+        if (cueBall && vis) {
+          vis.triggerLiquidImpulse(0.45 + ev.intensity * 0.95, cueBall.vx, cueBall.vy);
+        }
+      } else if (ev.type === 'ball-ball') {
+        const bA = ev.ballId !== undefined ? balls.find((b) => b.id === ev.ballId) : undefined;
+        const bB =
+          ev.otherBallId !== undefined ? balls.find((b) => b.id === ev.otherBallId) : undefined;
+        if (bA && bB) {
+          const dx = bB.x - bA.x;
+          const dy = bB.y - bA.y;
+          // Push direction along impact normal: bA recoils opposite, bB receives forward push
+          this.ballVisuals.get(bA.id)?.triggerLiquidImpulse(0.25 + ev.intensity * 0.9, -dx, -dy);
+          this.ballVisuals.get(bB.id)?.triggerLiquidImpulse(0.25 + ev.intensity * 0.9, dx, dy);
+        }
+      } else if (ev.type === 'cushion' && ev.ballId !== undefined) {
+        const b = balls.find((item) => item.id === ev.ballId);
+        if (b) {
+          this.ballVisuals.get(b.id)?.triggerLiquidImpulse(0.2 + ev.intensity * 0.8, b.vx, b.vy);
+        }
+      }
+    }
   }
 
   public triggerShotFollowThrough(
