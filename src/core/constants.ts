@@ -307,6 +307,33 @@ export const BALL_SKINS: BallSkin[] = [
     },
     cost: 240,
   },
+  {
+    id: 'toy-plastic',
+    name: 'Plástico Brillante',
+    description: 'Bolas de plástico moldeado con brillo fuerte y línea de unión',
+    style: 'plastic',
+    baseColor: '#ffffff',
+    cueDotColor: '#ff1f5a',
+    colors: {
+      0: '#ffffff',
+      1: '#ffe100', // Amarillo juguete
+      2: '#008cff', // Azul eléctrico
+      3: '#ff2b3d', // Rojo cereza plástico
+      4: '#9b30ff', // Violeta vivo
+      5: '#ff7b00', // Naranja brillante
+      6: '#00c853', // Verde plástico
+      7: '#d81b60', // Fucsia juguete
+      8: '#111318', // Negro brillante
+      9: '#ffe100',
+      10: '#008cff',
+      11: '#ff2b3d',
+      12: '#9b30ff',
+      13: '#ff7b00',
+      14: '#00c853',
+      15: '#d81b60',
+    },
+    cost: 140,
+  },
 ];
 
 export const FELT_THEMES: FeltTheme[] = [

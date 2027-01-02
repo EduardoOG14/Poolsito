@@ -49,7 +49,7 @@ export class BallVisual {
   private colorHex: number;
   private baseColorHex = 0xf2e6c9;
   private cueDotColorHex = 0x9f2a2b;
-  private skinStyle: 'classic' | 'wood' | 'holed' = 'classic';
+  private skinStyle: 'classic' | 'wood' | 'holed' | 'plastic' = 'classic';
   private activeSkinId: string | null = null;
   private readonly isStripe: boolean;
   private readonly radius: number;
@@ -139,8 +139,8 @@ export class BallVisual {
     if (hex) this.colorHex = hexToNumber(hex);
     this.baseColorHex = hexToNumber(skin.baseColor);
     this.cueDotColorHex = hexToNumber(skin.cueDotColor);
-    // Satin wood balls get softer surface sheen than vintage resin
-    this.overlay.alpha = this.skinStyle === 'wood' ? 0.72 : 1;
+    // Satin wood gets softer sheen; glossy molded plastic adds crisp white glare
+    this.overlay.alpha = this.skinStyle === 'wood' ? 0.72 : this.skinStyle === 'plastic' ? 0.92 : 1;
     if (this.ballId !== 0) {
       const badgeR = this.radius * 0.45;
       if (this.skinStyle === 'wood') {
@@ -244,6 +244,8 @@ export class BallVisual {
       }
       if (this.skinStyle === 'holed') {
         this.drawPerforatedHoles(g, ball, r);
+      } else if (this.skinStyle === 'plastic') {
+        this.drawPlasticFinish(g, ball, r);
       }
       return;
     }
@@ -260,9 +262,11 @@ export class BallVisual {
       }
     }
 
-    // Drilled 3D holes scattered around the sphere (never obscuring the number badges at ±Z!)
+    // Drilled 3D holes or molded plastic seam + glossy shine
     if (this.skinStyle === 'holed') {
       this.drawPerforatedHoles(g, ball, r);
+    } else if (this.skinStyle === 'plastic') {
+      this.drawPlasticFinish(g, ball, r);
     }
 
     // Project both opposite number badges (+Z and -Z poles)
@@ -270,6 +274,52 @@ export class BallVisual {
     const [ux, uy] = quatRotateVec(ball.quat, 1, 0, 0);
     this.updateBadge(this.badgeA, px, py, pz, ux, uy, r);
     this.updateBadge(this.badgeB, -px, -py, -pz, -ux, -uy, r);
+  }
+
+  /** Draws subtle injection-molded plastic seam line + crisp glossy sheen */
+  private drawPlasticFinish(g: Graphics, ball: Ball, r: number): void {
+    // Rotating hairline mold-seam ridge around sphere equator
+    const segs = 28;
+    let drawing = false;
+    for (let s = 0; s <= segs; s++) {
+      const lon = (s / segs) * Math.PI * 2;
+      const [px, py, pz] = quatRotateVec(ball.quat, Math.cos(lon), 0, Math.sin(lon));
+      if (pz >= 0) {
+        if (!drawing) {
+          g.moveTo(px * r, py * r);
+          drawing = true;
+        } else {
+          g.lineTo(px * r, py * r);
+        }
+      } else {
+        drawing = false;
+      }
+    }
+    g.stroke({ color: 0xffffff, width: 0.9, alpha: 0.36 });
+
+    // Subtle darker counterpart along the seam ridge
+    drawing = false;
+    for (let s = 0; s <= segs; s++) {
+      const lon = (s / segs) * Math.PI * 2;
+      const [px, py, pz] = quatRotateVec(ball.quat, Math.cos(lon), 0.04, Math.sin(lon));
+      if (pz >= 0) {
+        if (!drawing) {
+          g.moveTo(px * r, py * r);
+          drawing = true;
+        } else {
+          g.lineTo(px * r, py * r);
+        }
+      } else {
+        drawing = false;
+      }
+    }
+    g.stroke({ color: 0x000000, width: 0.65, alpha: 0.2 });
+
+    // Fixed glossy ABS plastic specular streak (top-left) so plastic unmistakably pops
+    g.ellipse(-r * 0.34, -r * 0.36, r * 0.24, r * 0.13);
+    g.fill({ color: 0xffffff, alpha: 0.68 });
+    g.circle(-r * 0.16, -r * 0.56, r * 0.075);
+    g.fill({ color: 0xffffff, alpha: 0.55 });
   }
 
   /** Draws 3D recessed drilled holes rotating realistically across the ball surface */

@@ -792,6 +792,19 @@ function buildBallSwatchHtml(skin: BallSkin): string {
     return `<div class="ball-set-preview">${dots}</div>`;
   }
 
+  if (skin.style === 'plastic') {
+    const sampleIds = [0, 1, 2, 3, 8];
+    const dots = sampleIds
+      .map((id) => {
+        if (id === 0) {
+          return `<span class="mini-ball-swatch plastic" style="background:${skin.baseColor};"><i class="mini-cue-dot" style="background:${skin.cueDotColor};"></i></span>`;
+        }
+        return `<span class="mini-ball-swatch plastic" style="background:${skin.colors[id]};"></span>`;
+      })
+      .join('');
+    return `<div class="ball-set-preview">${dots}</div>`;
+  }
+
   const sampleIds = [0, 1, 2, 3, 8];
   const dots = sampleIds
     .map((id) => {

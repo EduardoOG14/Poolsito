@@ -184,15 +184,15 @@ export interface MatchResult {
 }
 
 export type CueSkinId = 'classic-maple' | 'club-teal' | 'obsidian-gold' | 'carbon-orange';
-export type BallSkinId = 'vintage-cream' | 'carved-wood' | 'swiss-holes';
+export type BallSkinId = 'vintage-cream' | 'carved-wood' | 'swiss-holes' | 'toy-plastic';
 export type AimGuideMode = 'full' | 'short' | 'off';
 
 export interface BallSkin {
   id: BallSkinId;
   name: string;
   description: string;
-  /** Rendering style: classic resin balls, carved wood, or perforated holed balls */
-  style?: 'classic' | 'wood' | 'holed';
+  /** Rendering style: classic resin balls, carved wood, perforated holed, or glossy toy plastic */
+  style?: 'classic' | 'wood' | 'holed' | 'plastic';
   /** Base resin color for white/stripe caps and cue ball */
   baseColor: string;
   /** Pro-Cup spin dots on the cue ball */
