@@ -1025,9 +1025,11 @@ function renderMenuData(): void {
   const activeRival = selectedLeague.rivals[activeRoundIdx] ?? selectedLeague.rivals[0];
   btnLeaguePlay.textContent = `${activeRoundLabel} · ${activeRival}`;
 
-  // Counters for MI EQUIPO (owned) and TIENDA (not yet unlocked)
+  // Counters for MI EQUIPO (owned) and TIENDA (purchasable items only — no tournament rewards)
   const ownedTables = FELT_THEMES.filter((t) => data.unlockedFelts.includes(t.id));
-  const lockedTables = FELT_THEMES.filter((t) => !data.unlockedFelts.includes(t.id));
+  const lockedTables = FELT_THEMES.filter(
+    (t) => !data.unlockedFelts.includes(t.id) && t.unlockLeagueTier === undefined,
+  );
   const ownedCues = CUE_SKINS.filter((c) => data.unlockedCues.includes(c.id));
   const lockedCues = CUE_SKINS.filter((c) => !data.unlockedCues.includes(c.id));
   const ownedBalls = BALL_SKINS.filter((b) => data.unlockedBallSets.includes(b.id));
